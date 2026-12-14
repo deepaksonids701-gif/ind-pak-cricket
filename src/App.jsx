@@ -493,6 +493,7 @@ export default function App() {
           strikerName={moment.striker.name}
           nonStrikerName={moment.nonStriker.name}
           bowlerName={moment.bowler.name}
+          autoDirectorLayout={autoPlayStory}
         />
       ) : (
         <Cricket2DSample
@@ -514,6 +515,7 @@ export default function App() {
           strikerName={moment.striker.name}
           nonStrikerName={moment.nonStriker.name}
           bowlerName={moment.bowler.name}
+          autoDirectorLayout={autoPlayStory}
         />
       )}
       <ScoreboardHUD

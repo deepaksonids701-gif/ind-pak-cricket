@@ -28,6 +28,7 @@ export default function CricketCanvas({
   strikerName,
   nonStrikerName,
   bowlerName,
+  autoDirectorLayout,
 }) {
   const containerRef = useRef(null)
   const cameraRef = useRef(null)
@@ -66,6 +67,7 @@ export default function CricketCanvas({
     impactTimer: 0,
     impactPos: null,
     lastShotName: null,
+    autoDirectorLayout: false,
   })
   const callbacksRef = useRef({ onBallComplete, onStatusChange, onShotHit })
   callbacksRef.current = { onBallComplete, onStatusChange, onShotHit }
@@ -77,6 +79,10 @@ export default function CricketCanvas({
   useEffect(() => {
     simRef.current.splitView = Boolean(splitView)
   }, [splitView])
+
+  useEffect(() => {
+    simRef.current.autoDirectorLayout = Boolean(autoDirectorLayout)
+  }, [autoDirectorLayout])
 
   useEffect(() => {
     const sim = simRef.current
@@ -778,8 +784,15 @@ export default function CricketCanvas({
         spidercamRig.position.z = Math.cos(ts * 0.8) * 10
       }
 
-      // Broadcast Director Engine (unified state machine for all camera transitions)
-      if (!sim.splitView) {
+      // Determine active split layout (manual 3-split OR automatic Director 1/2/3-split)
+      const activeSplits = sim.splitView
+        ? 3
+        : sim.autoDirectorLayout
+          ? ((sim.phase === 'hit' || sim.phase === 'flight') ? 3 : (sim.runAnimTimer > 0 || sim.voiceRole === 'player') ? 2 : 1)
+          : 1
+
+      // Broadcast Director Engine (unified state machine for 1-view camera cuts)
+      if (activeSplits === 1) {
         if (sim.phase === 'hit' && sim.hitFollowDelay > 0) {
           sim.hitFollowDelay = Math.max(0, sim.hitFollowDelay - rawDt)
         }
@@ -799,12 +812,10 @@ export default function CricketCanvas({
         })
         if (shot) {
           if (shot.shotName !== sim.lastShotName) {
-            // Instant clean TV broadcast cut between camera angles (no dizzying spin!)
             sim.lastShotName = shot.shotName
             camera.position.set(...shot.pos)
             controls.target.set(...shot.target)
           } else {
-            // Smooth camera follow within the same shot (e.g. tracking the flying ball)
             camera.position.lerp(new THREE.Vector3(...shot.pos), Math.min(1, rawDt * shot.speed))
             controls.target.lerp(new THREE.Vector3(...shot.target), Math.min(1, rawDt * shot.speed))
           }
@@ -813,7 +824,7 @@ export default function CricketCanvas({
 
       controls.update()
 
-      if (sim.splitView) {
+      if (activeSplits === 3) {
         const w = container.clientWidth
         const h = container.clientHeight
         const w3 = Math.floor(w / 3)
@@ -831,13 +842,8 @@ export default function CricketCanvas({
         // Panel 2: Batsman & On-Pitch Player Talking Cam
         camBatsman.aspect = w3 / h
         camBatsman.updateProjectionMatrix()
-        if (sim.voiceRole === 'player') {
-          camBatsman.position.set(2.8, 1.8, -5.6)
-          camBatsman.lookAt(0.2, 1.35, -8.8)
-        } else {
-          camBatsman.position.set(1.8, 1.65, -4.6)
-          camBatsman.lookAt(0, 1.15, -9.2)
-        }
+        camBatsman.position.set(1.8, 1.65, -4.6)
+        camBatsman.lookAt(0, 1.15, -9.2)
         renderer.setViewport(w3, 0, w3, h)
         renderer.setScissor(w3, 0, w3, h)
         renderer.render(scene, camBatsman)
@@ -855,12 +861,37 @@ export default function CricketCanvas({
           camOutcome.position.set(8, 5.5, bp.z + 10)
           camOutcome.lookAt(bp.x, bp.y, bp.z)
         } else {
-          // Crowd jumping & cheering in stands!
           camOutcome.position.set(44, 9.5, 44)
           camOutcome.lookAt(64, 6.5, 64)
         }
         renderer.setViewport(w3 * 2, 0, wLast, h)
         renderer.setScissor(w3 * 2, 0, wLast, h)
+        renderer.render(scene, camOutcome)
+
+        renderer.setScissorTest(false)
+      } else if (activeSplits === 2) {
+        const w = container.clientWidth
+        const h = container.clientHeight
+        const w2 = Math.floor(w / 2)
+        renderer.setScissorTest(true)
+
+        // Left Panel: Striker / Pitch Action
+        camBatsman.aspect = w2 / h
+        camBatsman.updateProjectionMatrix()
+        camBatsman.position.set(4.2, 1.9, 0.2)
+        camBatsman.lookAt(-0.3, 1.25, 0)
+        renderer.setViewport(0, 0, w2, h)
+        renderer.setScissor(0, 0, w2, h)
+        renderer.render(scene, camBatsman)
+
+        // Right Panel: Crowd / Wide Pitch Reaction
+        const wR = w - w2
+        camOutcome.aspect = wR / h
+        camOutcome.updateProjectionMatrix()
+        camOutcome.position.set(16, 4.8, 0)
+        camOutcome.lookAt(0, 1.2, 0)
+        renderer.setViewport(w2, 0, wR, h)
+        renderer.setScissor(w2, 0, wR, h)
         renderer.render(scene, camOutcome)
 
         renderer.setScissorTest(false)

@@ -117,14 +117,21 @@ export default function ScoreboardHUD({
   onTogglePlayPause,
 }) {
   const [showScript, setShowScript] = useState(false)
-  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768)
+  const [viewport, setViewport] = useState(() => ({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    h: typeof window !== 'undefined' ? window.innerHeight : 800,
+  }))
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth < 768)
+    const onResize = () => setViewport({ w: window.innerWidth, h: window.innerHeight })
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
+
+  const isCompact = viewport.w < 768 || viewport.h < 560
+  const isLandscapeMobile = viewport.w >= 560 && viewport.h < 560
+  const isMobile = isCompact
   if (!hudVisible) {
     return (
       <button
@@ -719,18 +726,28 @@ export default function ScoreboardHUD({
         </div>
       )}
 
-      {/* TV Broadcast Speed Gun & Six Distance Telemetry + Partnership */}
+      {/* TV Broadcast Speed Gun & Six Distance Telemetry + Partnership (Side-docked on Landscape Mobile) */}
       {(telemetry || partnership) && (
         <div
-          style={{
+          style={isLandscapeMobile ? {
             position: 'fixed',
-            bottom: 152,
+            top: 52,
+            left: 10,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            gap: 5,
+            pointerEvents: 'none',
+          } : {
+            position: 'fixed',
+            bottom: isMobile ? 122 : 152,
             left: '50%',
             transform: 'translateX(-50%)',
             display: 'flex',
             flexWrap: 'wrap',
             justifyContent: 'center',
-            gap: 8,
+            gap: 6,
+            maxWidth: '94vw',
             pointerEvents: 'none',
           }}
         >
@@ -859,7 +876,7 @@ export default function ScoreboardHUD({
       <div
         style={{
           position: 'fixed',
-          bottom: isMobile ? 92 : 118,
+          bottom: isLandscapeMobile ? 64 : isMobile ? 92 : 118,
           left: '50%',
           transform: 'translateX(-50%)',
           ...panelStyle,
@@ -867,7 +884,7 @@ export default function ScoreboardHUD({
           display: 'flex',
           alignItems: 'center',
           gap: 8,
-          width: isMobile ? '94vw' : 440,
+          width: isLandscapeMobile ? '58vw' : isMobile ? '94vw' : 440,
           maxWidth: '94vw',
         }}
       >
