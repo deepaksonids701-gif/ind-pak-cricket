@@ -147,7 +147,7 @@ export function parseMatchJSON(raw) {
           if (isWicket) bowlerWicketCount[bowlerNameRaw] = (bowlerWicketCount[bowlerNameRaw] || 0) + 1
           const batterScoreAfter = `${bs.runs} रन, ${bs.balls} गेंद`
           const bowlerWkts = bowlerWicketCount[bowlerNameRaw] || 0
-          const runupTTS = `${bowlerHi} आ रहे हैं बॉल डालने — ${overNum + 1}वें ओवर की यह ${ballOrdinal} गेंद${extraTag ? ` (${extraTag})` : ''}! सामने ${batterHi} (${batRunsNow} रन, ${batBallsNow} गेंद) तैयार हैं।`
+          const runupTTS = `${bowlerHi} आ रहे हैं बॉल डालने — ${overNum + 1}वें ओवर की यह ${ballOrdinal} गेंद${extraTag === 'WD' ? ' (वाइड बॉल)' : extraTag === 'NB' ? ' (नो बॉल)' : ''}! सामने ${batterHi} (${batRunsNow} रन, ${batBallsNow} गेंद) तैयार हैं।`
 
           balls.push({
             overBall,

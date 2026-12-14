@@ -41,11 +41,42 @@ function getPlayerVoiceProfile(text) {
   return { pitch: 1.04, rate: 1.02 }
 }
 
+function normalizeSpokenHindi(text) {
+  if (!text) return ''
+  return text
+    .replace(/\(WD\)/gi, 'वाइड बॉल')
+    .replace(/\bWD\b/gi, 'वाइड बॉल')
+    .replace(/\(NB\)/gi, 'नो बॉल')
+    .replace(/\bNB\b/gi, 'नो बॉल')
+    .replace(/\bLBW\b/gi, 'एलबीडब्ल्यू')
+    .replace(/\bDRS\b/gi, 'डीआरएस')
+    .replace(/\bMCG\b/gi, 'मेलबर्न क्रिकेट ग्राउंड')
+    .replace(/\bIND\b/gi, 'इंडिया')
+    .replace(/\bPAK\b/gi, 'पाकिस्तान')
+    .replace(/Deep Mid-?Wicket/gi, 'डीप मिड-विकेट')
+    .replace(/\bMid-?Wicket\b/gi, 'मिड-विकेट')
+    .replace(/\bMid-?Off\b/gi, 'मिड-ऑफ़')
+    .replace(/\bMid-?On\b/gi, 'मिड-ऑन')
+    .replace(/\bMid\b/gi, 'मिड')
+    .replace(/Long-?On/gi, 'लॉन्ग-ऑन')
+    .replace(/Long-?Off/gi, 'लॉन्ग-ऑफ़')
+    .replace(/Deep Point/gi, 'डीप पॉइंट')
+    .replace(/Extra Cover/gi, 'एक्स्ट्रा कवर')
+    .replace(/\bCovers?\b/gi, 'कवर्स')
+    .replace(/Fine Leg/gi, 'फ़ाइन लेग')
+    .replace(/Third Man/gi, 'थर्ड मैन')
+    .replace(/Square Leg/gi, 'स्क्वेयर लेग')
+    .replace(/Pitch \/ /gi, '')
+    .replace(/—/g, ', ')
+}
+
 function cleanSpokenText(text, role) {
   if (!text) return ''
   // NEVER strip before ':' on commentator lines (e.g. "0.1 ओवर: ..." or "पहली गेंद: ...")
-  if (role === 'commentator') return text.trim()
-  return text.includes(':') ? text.split(':').slice(1).join(':').trim() : text.trim()
+  const raw = role === 'commentator'
+    ? text.trim()
+    : (text.includes(':') ? text.split(':').slice(1).join(':').trim() : text.trim())
+  return normalizeSpokenHindi(raw)
 }
 
 export function speakLine(text, role = 'commentator', onStartCb = null) {
@@ -65,8 +96,10 @@ export function speakLine(text, role = 'commentator', onStartCb = null) {
     let voice = hiVoices[0] || pickHindiVoice(voices)
 
     if (role === 'commentator') {
-      utter.rate = 1.08
-      utter.pitch = 0.95
+      const isExcited = /छक्का|चौका|विकेट|आउट|कमाल|शानदार|गजब|धमाका|जीता/.test(clean)
+      const isTense = /आ रहे हैं|तैयार|दबाव|सन्नाटा|फ़ाइनल/.test(clean)
+      utter.rate = isExcited ? 1.14 : isTense ? 1.02 : 1.07
+      utter.pitch = isExcited ? 1.06 : isTense ? 0.92 : 0.98
     } else if (role === 'player') {
       const prof = getPlayerVoiceProfile(clean)
       utter.rate = prof.rate
