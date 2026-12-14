@@ -51,26 +51,27 @@ function shortCode(name) {
   return TEAM_SHORT[name] || String(name || 'T1').slice(0, 3).toUpperCase()
 }
 
-function buildHindiCommentary(overBall, bowler, batter, runs, isWicket, extraTag, shotInfo) {
+function buildHindiCommentary(overBall, ballOrdinal, overNum, bowler, batter, runs, isWicket, extraTag, shotInfo, overSummary) {
+  let line = ''
   if (isWicket) {
-    return `${overBall} ओवर: ${bowler} की गेंद पर ${batter} आउट! बड़ा विकेट गिरा है!`
+    line = `यह ${ballOrdinal} गेंद और विकेट! ${bowler} ने ${batter} को पवेलियन भेजा! स्टेडियम में सन्नाटा और जश्न!`
+  } else if (extraTag === 'WD') {
+    line = `यह ${ballOrdinal} गेंद बाहर की ओर — वाइड का इशारा अंपायर का, अतिरिक्त रन।`
+  } else if (extraTag === 'NB') {
+    line = `ओह! ${ballOrdinal} गेंद नो-बॉल! ${batter} को फ्री-हिट का सुनहरा मौका!`
+  } else if (runs === 6) {
+    line = `यह ${ballOrdinal} गेंद पर गगनचुंबी छक्का! ${batter} ने ${shotInfo.zone} के ऊपर से गेंद को सीधे दर्शकों में भेजा!`
+  } else if (runs === 4) {
+    line = `यह ${ballOrdinal} गेंद पर लगा करारा चौका! ${batter} का ${shotInfo.zone} में शानदार शॉट, गेंद गोली की तरह बाउंड्री के पार!`
+  } else if (runs === 0) {
+    line = `यह ${ballOrdinal} गेंद गई खाली — डॉट बॉल! ${bowler} की सटीक लाइन और लेंथ!`
+  } else {
+    line = `यह ${ballOrdinal} गेंद पर ${batter} ने ${shotInfo.zone} में खेलकर ${runs} तेज़ रन दौड़कर पूरे किए।`
   }
-  if (extraTag === 'WD') {
-    return `${overBall} ओवर: ${bowler} की गेंद वाइड रही, अतिरिक्त रन मिला।`
+  if (overSummary) {
+    line += ` ${overSummary}`
   }
-  if (extraTag === 'NB') {
-    return `${overBall} ओवर: नो-बॉल! ${batter} को फ्री-हिट का मौका मिला है!`
-  }
-  if (runs === 6) {
-    return `${overBall} ओवर: ${batter} का ${shotInfo.zone} की तरफ़ शानदार छक्का (${shotInfo.name})! गेंद सीधे दर्शकों के बीच!`
-  }
-  if (runs === 4) {
-    return `${overBall} ओवर: ${batter} का ${shotInfo.zone} की दिशा में करारा चौका! गेंद बाउंड्री के पार!`
-  }
-  if (runs === 0) {
-    return `${overBall} ओवर: ${bowler} की सटीक गेंद, कोई रन नहीं।`
-  }
-  return `${overBall} ओवर: ${batter} ने ${shotInfo.zone} की तरफ़ खेलकर ${runs} रन दौड़कर पूरे किए।`
+  return line
 }
 
 function deriveHitVel(runs, isWicket) {
@@ -96,7 +97,12 @@ export function parseMatchJSON(raw) {
       ;(inn.overs || []).forEach((ov) => {
         const overNum = ov.over ?? 0
         let ballInOver = 0
-        ;(ov.deliveries || []).forEach((del) => {
+        let overRuns = 0
+        let overWickets = 0
+        let overFours = 0
+        let overSixes = 0
+        const ovDeliveries = ov.deliveries || []
+        ovDeliveries.forEach((del, dIdx) => {
           const extras = del.extras || {}
           const isWide = Boolean(extras.wides)
           const isNoBall = Boolean(extras.noballs)
@@ -106,7 +112,15 @@ export function parseMatchJSON(raw) {
             legalCount += 1
           }
           const runsTotal = del.runs?.total ?? 0
+          overRuns += runsTotal
           const isWicket = Array.isArray(del.wickets) && del.wickets.length > 0
+          if (isWicket) overWickets += 1
+          if (runsTotal === 4) overFours += 1
+          if (runsTotal >= 6) overSixes += 1
+          const isEndOfOver = dIdx === ovDeliveries.length - 1
+          const overSummary = isEndOfOver
+            ? `ओवर ${overNum + 1} समाप्त — इस ओवर में ${overRuns} रन${overSixes ? `, ${overSixes} छक्का` : ''}${overFours ? `, ${overFours} चौका` : ''}${overWickets ? ` और ${overWickets} बड़ा विकेट` : ''} आया!`
+            : ''
           const wObj = isWicket ? del.wickets[0] : null
           const wicketKind = wObj?.kind || null
           const wFielder = wObj?.fielders?.[0]?.name || ''
@@ -141,17 +155,19 @@ export function parseMatchJSON(raw) {
             distanceM: runsTotal >= 6 ? 78 + ((legalCount * 5) % 16) : null,
             hitVel: shotInfo.hitVel,
             runupTTS,
-            commentatorTTS: buildHindiCommentary(overBall, bowlerHi, batterHi, runsTotal, isWicket, extraTag, shotInfo),
+            commentatorTTS: buildHindiCommentary(overBall, ballOrdinal, overNum, bowlerHi, batterHi, runsTotal, isWicket, extraTag, shotInfo, overSummary),
             playerTTS: isWicket
-              ? `${del.bowler}: बड़ा विकेट मिल गया!`
+              ? `${bowlerHi}: बड़ा विकेट मिल गया! कमाल कर दिया!`
               : runsTotal >= 4
-                ? `${del.batter}: कमाल का शॉट!`
-                : `${del.batter}: स्ट्राइक रोटेट करते रहो।`,
+                ? `${batterHi}: क्या टाइमिंग थी यार, सीधा बाउंड्री के पार!`
+                : isEndOfOver
+                  ? `${batterHi}: बढ़िया ओवर निकला, अब अगली रणनीति तैयार है!`
+                  : '',
             crowdTTS: isWicket
               ? 'दर्शक: ओह! विकेट गिर गया!'
               : runsTotal >= 4
                 ? `दर्शक: ${battingTeam}! ${battingTeam}! क्या शॉट है!`
-                : `दर्शक: कम ऑन ${battingTeam}!`,
+                : '',
           })
         })
       })
