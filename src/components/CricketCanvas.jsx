@@ -198,6 +198,7 @@ export default function CricketCanvas({
     const crowdMesh = stadium.getObjectByName('stadiumCrowd')
     const flagGroup = stadium.getObjectByName('stadiumFlags')
     const spidercamRig = stadium.getObjectByName('spidercamRig')
+    const strikerWickets = stadium.getObjectByName('strikerWickets')
     const crowdDummy = new THREE.Object3D()
 
     const playersGroup = createPlayersGroup(battingTeam, bowlingTeam)
@@ -355,6 +356,47 @@ export default function CricketCanvas({
         if (sHead) sHead.rotation.x = 0.45 // head down in disappointment
         strikerMesh.position.x += 1.6 * rawDt
         strikerMesh.position.z -= 1.8 * rawDt
+
+        // 1. Bowled / Stumped: physically uproot & scatter 3D stumps and bails!
+        if ((sim.wicketType === 'bowled' || sim.wicketType === 'stumped') && strikerWickets) {
+          const tFly = Math.min(1.5, 3.5 - sim.wicketTimer)
+          strikerWickets.children.forEach((part) => {
+            const hp = part.userData?.homePos
+            const fv = part.userData?.flyVel
+            if (!hp || !fv) return
+            const y = Math.max(0.08, hp[1] + fv.vy * tFly - 4.9 * tFly * tFly)
+            part.position.set(hp[0] + fv.vx * tFly, y, hp[2] + fv.vz * tFly)
+            part.rotation.set(fv.rx * tFly, 0, fv.rz * tFly)
+          })
+        }
+
+        // 2. Caught: fielder leaps with both hands raised holding the caught ball!
+        if (sim.wicketType === 'caught' && sim.catchFielder && sim.catchPos) {
+          const cf = sim.catchFielder
+          const jump = Math.abs(Math.sin(tW * 7.5)) * 0.4
+          cf.position.y = jump
+          const fR = cf.getObjectByName('rightArm')
+          const fL = cf.getObjectByName('leftArm')
+          if (fR) { fR.rotation.x = -2.75; fR.rotation.z = -0.18 }
+          if (fL) { fL.rotation.x = -2.75; fL.rotation.z = 0.18 }
+          if (ballMesh) ballMesh.position.set(sim.catchPos.x, 1.78 + jump, sim.catchPos.z)
+        }
+      } else if (strikerWickets && sim.wicketTimer <= 0) {
+        strikerWickets.children.forEach((part) => {
+          const hp = part.userData?.homePos
+          if (hp) {
+            part.position.set(hp[0], hp[1], hp[2])
+            part.rotation.set(0, 0, 0)
+          }
+        })
+        if (sim.catchFielder) {
+          sim.catchFielder.position.y = 0
+          sim.catchFielder = null
+        }
+      }
+
+      if (sim.wicketTimer > 0) {
+        // Skip run-out/talking overrides during active wicket celebration
       } else if (sim.runOutTimer > 0 && strikerMesh && bowlerMesh) {
         sim.runOutTimer = Math.max(0, sim.runOutTimer - rawDt)
         const tArgue = now * 0.001
@@ -408,7 +450,15 @@ export default function CricketCanvas({
           if (la) la.rotation.x = Math.sin(tSprint) * 0.85
           if (ra) ra.rotation.x = -Math.sin(tSprint) * 0.85
         })
-      } else if (sim.voiceRole === 'player' && sim.phase === 'idle' && strikerMesh && nonStrikerMesh) {
+      } else if (
+        sim.voiceRole === 'player' &&
+        sim.phase === 'idle' &&
+        sim.umpireSignalTimer <= 0 &&
+        sim.runAnimTimer <= 0 &&
+        (sim.voiceLabel === 'BANTER' || sim.voiceLabel === 'DRESSING ROOM' || sim.voiceLabel === 'CAPTAIN') &&
+        strikerMesh &&
+        nonStrikerMesh
+      ) {
         // Players walk toward mid-pitch, face each other, and use expressive body language (nod yes / shake head no)
         strikerMesh.position.z += (-1.2 - strikerMesh.position.z) * Math.min(1, rawDt * 4)
         nonStrikerMesh.position.z += (1.2 - nonStrikerMesh.position.z) * Math.min(1, rawDt * 4)
@@ -580,7 +630,7 @@ export default function CricketCanvas({
         // Bounce on pitch/outfield
         if (b.pos.y <= 0.045) {
           b.pos.y = 0.045
-          b.vel.y = Math.abs(b.vel.y) * (sim.phase === 'flight' ? 0.72 : 0.62)
+          b.vel.y = Math.abs(b.vel.y) * (sim.phase === 'flight' ? 0.72 : 0.68)
           if (sim.phase === 'flight' && !b.bounced) {
             b.bounced = true
             b.vel.x += b.spinX
@@ -613,7 +663,22 @@ export default function CricketCanvas({
               }
             }
           })
-          if (nearest && minD > 1.2) {
+          if (nearest && sim.isCatchPending && (minD <= 2.6 || (Math.hypot(b.pos.x, b.pos.z) > 10 && b.pos.y <= 1.75))) {
+            nearest.position.x = b.pos.x
+            nearest.position.z = b.pos.z
+            nearest.lookAt(0, 0, -10)
+            sim.phase = 'idle'
+            sim.isCatchPending = false
+            sim.wicketTimer = 3.5
+            sim.wicketType = 'caught'
+            sim.catchFielder = nearest
+            sim.catchPos = { x: nearest.position.x, y: 1.45, z: nearest.position.z }
+            sim.umpireSignal = 'W'
+            sim.umpireSignalTimer = 3.5
+            playWicketSound()
+            playCrowdRoar(1.6)
+            callbacksRef.current.onBallComplete?.({ runs: 0, isWicket: true, badge: sim.pendingBadge || 'CAUGHT! OUT!' })
+          } else if (nearest && minD > 1.2) {
             const dx = b.pos.x - nearest.position.x
             const dz = b.pos.z - nearest.position.z
             const norm = Math.hypot(dx, dz) || 1
@@ -641,6 +706,9 @@ export default function CricketCanvas({
             // Stumped / Bowled scripted dismissal
             sim.phase = 'idle'
             sim.wicketTimer = 3.5
+            sim.wicketType = sb.dismissalText?.toLowerCase().includes('stump') ? 'stumped' : 'bowled'
+            sim.catchFielder = null
+            sim.catchPos = null
             sim.umpireSignal = 'W'
             sim.umpireSignalTimer = 3.5
             playWicketSound()
@@ -663,8 +731,12 @@ export default function CricketCanvas({
               sim.umpireSignal = 'SIX'
               sim.umpireSignalTimer = 3.2
             } else if (sb.isWicket) {
+              sim.isCatchPending = true
+              sim.pendingBadge = sb.dismissalText || 'CAUGHT! OUT!'
               sim.umpireSignal = 'W'
               sim.umpireSignalTimer = 3.5
+            } else {
+              sim.isCatchPending = false
             }
             playBatHitSound(sb.runs >= 4)
             if (sb.runs >= 4) playCrowdRoar(1.8)
@@ -694,6 +766,11 @@ export default function CricketCanvas({
         ) {
           sim.phase = 'idle'
           sim.wicketTimer = 3.5
+          sim.wicketType = 'bowled'
+          sim.catchFielder = null
+          sim.catchPos = null
+          sim.umpireSignal = 'W'
+          sim.umpireSignalTimer = 3.5
           playWicketSound()
           playCrowdRoar(1.5)
           callbacksRef.current.onBallComplete?.({ runs: 0, isWicket: true, badge: 'BOWLED! WICKET!' })
@@ -705,9 +782,12 @@ export default function CricketCanvas({
           const horizontalSpeed = Math.hypot(b.vel.x, b.vel.z)
           if (radial >= 68 || (sim.bouncedAfterHit && horizontalSpeed < 2.2)) {
             sim.phase = 'idle'
+            sim.isCatchPending = false
             const outcome = classifyOutcome(b.pos, sim.hitInfo, sim.bouncedAfterHit)
             if (outcome.isWicket) {
               sim.wicketTimer = 3.5
+              sim.wicketType = 'caught'
+              sim.catchPos = { x: b.pos.x, y: 1.45, z: b.pos.z }
               sim.umpireSignal = 'W'
               sim.umpireSignalTimer = 3.5
               playWicketSound()
@@ -715,6 +795,9 @@ export default function CricketCanvas({
             } else if (outcome.runs >= 6) {
               sim.umpireSignal = 'SIX'
               sim.umpireSignalTimer = 3.0
+            } else if (outcome.runs >= 1 && outcome.runs <= 3 && sim.runAnimTimer <= 0) {
+              sim.runCount = outcome.runs
+              sim.runAnimTimer = outcome.runs * 2.1
             }
             callbacksRef.current.onBallComplete?.(outcome)
           }
@@ -820,6 +903,8 @@ export default function CricketCanvas({
           voiceLabel: sim.voiceLabel,
           umpireSignalTimer: sim.umpireSignalTimer,
           wicketTimer: sim.wicketTimer,
+          wicketType: sim.wicketType,
+          catchPos: sim.catchPos,
           runOutTimer: sim.runOutTimer,
           victoryMode: sim.victoryMode,
           spotlight: sim.spotlight,

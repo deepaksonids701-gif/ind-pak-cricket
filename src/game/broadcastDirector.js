@@ -12,6 +12,8 @@ export function getDirectorShot({
   voiceLabel,
   umpireSignalTimer,
   wicketTimer,
+  wicketType,
+  catchPos,
   runOutTimer,
   victoryMode,
   spotlight,
@@ -36,11 +38,29 @@ export function getDirectorShot({
   }
 
   if (wicketTimer > 0) {
+    // First 1.6s: Dramatic Stump-Cam (bowled/stumped) or Catcher Close-up (caught)
+    if (wicketTimer > 1.9) {
+      if (wicketType === 'caught' && catchPos) {
+        return {
+          shotName: 'CAUGHT! FIELDER CATCH CAM',
+          pos: [catchPos.x * 0.72 + 2.4, 2.25, catchPos.z * 0.72 + 2.8],
+          target: [catchPos.x, 1.35, catchPos.z],
+          speed: 7.5,
+        }
+      }
+      return {
+        shotName: 'TIMBER! STUMPS FLYING CAM',
+        pos: [2.1, 1.15, -13.2],
+        target: [0, 0.55, -10.06],
+        speed: 9.0,
+      }
+    }
+    // Next 1.9s: Cut straight to Umpire raising the OUT finger!
     return {
-      shotName: 'WICKET CELEBRATION',
-      pos: [3.8, 2.2, -5.5],
-      target: [0, 1.35, -8.5],
-      speed: 5.0,
+      shotName: 'UMPIRE OUT SIGNAL',
+      pos: [2.1, 1.75, 7.6],
+      target: [0, 1.45, 11.4],
+      speed: 9.0,
     }
   }
 

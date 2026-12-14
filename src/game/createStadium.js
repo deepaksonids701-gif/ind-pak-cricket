@@ -33,15 +33,24 @@ function createGrassTexture() {
   return tex
 }
 
-function createWicketSet() {
+function createWicketSet(name) {
   const group = new THREE.Group()
+  if (name) group.name = name
   const stumpMat = new THREE.MeshStandardMaterial({ color: 0xf4d27a, roughness: 0.4 })
   const stumpGeo = new THREE.CylinderGeometry(0.019, 0.019, 0.71, 10)
   const offsets = [-0.114, 0, 0.114]
+  const stumpVels = [
+    { vx: -0.95, vy: 3.1, vz: -2.4, rx: -6.5, rz: 4.5 },
+    { vx: 0.18, vy: 3.8, vz: -3.2, rx: -8.0, rz: -2.5 },
+    { vx: 1.05, vy: 2.9, vz: -2.2, rx: -6.0, rz: -4.8 },
+  ]
 
-  offsets.forEach((x) => {
+  offsets.forEach((x, idx) => {
     const stump = new THREE.Mesh(stumpGeo, stumpMat)
+    stump.name = `stump_${idx}`
     stump.position.set(x, 0.355, 0)
+    stump.userData.homePos = [x, 0.355, 0]
+    stump.userData.flyVel = stumpVels[idx]
     stump.castShadow = true
     group.add(stump)
   })
@@ -50,10 +59,17 @@ function createWicketSet() {
   const bailGeo = new THREE.CylinderGeometry(0.011, 0.011, 0.105, 8)
   bailGeo.rotateZ(Math.PI / 2)
   const bailMat = new THREE.MeshStandardMaterial({ color: 0xffe49c, roughness: 0.3 })
+  const bailVels = [
+    { vx: -1.4, vy: 4.6, vz: -1.8, rx: 11, rz: 9 },
+    { vx: 1.35, vy: 4.9, vz: -2.1, rx: -10, rz: -11 },
+  ]
 
-  ;[-0.057, 0.057].forEach((x) => {
+  ;[-0.057, 0.057].forEach((x, idx) => {
     const bail = new THREE.Mesh(bailGeo, bailMat)
+    bail.name = `bail_${idx}`
     bail.position.set(x, 0.718, 0)
+    bail.userData.homePos = [x, 0.718, 0]
+    bail.userData.flyVel = bailVels[idx]
     group.add(bail)
   })
 
@@ -120,7 +136,7 @@ export function createStadium() {
     addLine(stadium, 0.05, 2.44, 1.32, zBase - dir * 0.4)
 
     // Stumps
-    const wickets = createWicketSet()
+    const wickets = createWicketSet(dir === -1 ? 'strikerWickets' : 'nonStrikerWickets')
     wickets.position.set(0, 0.015, zBase)
     stadium.add(wickets)
   })

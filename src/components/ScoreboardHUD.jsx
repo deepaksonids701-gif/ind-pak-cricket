@@ -90,6 +90,8 @@ export default function ScoreboardHUD({
   celebration,
   cinemaMode,
   onToggleCinemaMode,
+  mysteryMode,
+  onToggleMysteryMode,
   telemetry,
   onUploadMatchJSON,
   inningsList,
@@ -305,6 +307,13 @@ export default function ScoreboardHUD({
                 style={btnStyle(true, '#dc2626')}
               >
                 Cinema Video Mode (V)
+              </button>
+              <button
+                onClick={onToggleMysteryMode}
+                style={btnStyle(mysteryMode, '#7c3aed')}
+                title="Hide match name & year from broadcast display so viewers guess the match!"
+              >
+                {mysteryMode ? '🎭 Mystery Quiz: ON' : '🎭 Mystery Quiz'}
               </button>
               {viewMode === '3d' && (
                 <button
@@ -596,7 +605,7 @@ export default function ScoreboardHUD({
           }}
         >
           <div style={{ fontSize: 13, fontWeight: 800, color: '#fbbf24', letterSpacing: 1.5 }}>
-            🏆 POST-MATCH PRESENTATION • MCG 2022
+            🏆 POST-MATCH PRESENTATION • {mysteryMode ? 'MYSTERY MATCH' : 'MCG 2022'}
           </div>
           <div style={{ fontSize: 30, fontWeight: 900, color: '#ffffff', marginTop: 4 }}>
             INDIA WON BY 4 WICKETS!
@@ -903,6 +912,34 @@ export default function ScoreboardHUD({
           {moment.bowlingTeam} {bowlPressurePct}%
         </span>
       </div>
+
+      {mysteryMode && (
+        <div
+          style={{
+            position: 'fixed',
+            top: isMobile ? 48 : 54,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 24,
+            pointerEvents: 'none',
+            background: 'linear-gradient(90deg, rgba(109,40,217,0.94), rgba(30,41,59,0.94))',
+            border: '1px solid rgba(196,181,253,0.45)',
+            borderRadius: 999,
+            padding: isMobile ? '5px 12px' : '6px 18px',
+            color: '#f8fafc',
+            fontSize: isMobile ? 10 : 12,
+            fontWeight: 700,
+            letterSpacing: 0.4,
+            boxShadow: '0 6px 20px rgba(0,0,0,0.45)',
+            whiteSpace: 'nowrap',
+            maxWidth: '94vw',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          ❓ GUESS THIS MATCH! • बताओ दोस्तों, यह कौन सा मैच है? कब हुआ था और आगे क्या होगा?
+        </div>
+      )}
 
       {/* Bottom Broadcast TV Scoreboard (Responsive for 9:16 Mobile & 16:9 Desktop) */}
       <div

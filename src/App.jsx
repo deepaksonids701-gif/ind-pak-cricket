@@ -35,6 +35,7 @@ export default function App() {
   const [cameraPreset, setCameraPreset] = useState('broadcast')
   const [hudVisible, setHudVisible] = useState(true)
   const [cinemaMode, setCinemaMode] = useState(false)
+  const [mysteryMode, setMysteryMode] = useState(false)
   const [splitView, setSplitView] = useState(false)
   const [spotlightPlayer, setSpotlightPlayer] = useState(null)
   const [showLineup, setShowLineup] = useState(false)
@@ -554,6 +555,8 @@ export default function App() {
         celebration={celebration}
         cinemaMode={cinemaMode}
         onToggleCinemaMode={() => setCinemaMode((v) => !v)}
+        mysteryMode={mysteryMode}
+        onToggleMysteryMode={() => setMysteryMode((v) => !v)}
         telemetry={telemetry}
         onUploadMatchJSON={handleUploadMatchJSON}
         inningsList={importedMatch?.innings || null}
