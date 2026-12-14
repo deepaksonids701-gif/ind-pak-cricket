@@ -92,9 +92,11 @@ export default function CricketCanvas({
     const sMesh = pg.getObjectByName('strikerMesh')
     const nMesh = pg.getObjectByName('nonStrikerMesh')
     const bMesh = pg.getObjectByName('bowlerMesh')
+    const kMesh = pg.children.find((ch) => ch.userData?.role === 'KEEPER')
     if (strikerName && sMesh) simRef.current.strikerSheet = syncPlayerAppearance(sMesh, strikerName, battingTeam)
     if (nonStrikerName && nMesh) syncPlayerAppearance(nMesh, nonStrikerName, battingTeam)
     if (bowlerName && bMesh) simRef.current.bowlerSheet = syncPlayerAppearance(bMesh, bowlerName, bowlingTeam)
+    if (kMesh) syncPlayerAppearance(kMesh, bowlingTeam === 'IND' ? 'D. Karthik' : 'M. Rizwan', bowlingTeam)
   }, [strikerName, nonStrikerName, bowlerName, battingTeam, bowlingTeam])
 
   useEffect(() => {

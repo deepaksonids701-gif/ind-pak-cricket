@@ -985,7 +985,7 @@ export default function ScoreboardHUD({
         <div
           style={{
             position: 'fixed',
-            bottom: isMobile ? 124 : 122,
+            bottom: isMobile ? 128 : 134,
             left: isMobile ? '50%' : 16,
             transform: isMobile ? 'translateX(-50%)' : 'none',
             zIndex: 23,
@@ -1000,7 +1000,7 @@ export default function ScoreboardHUD({
             fontWeight: 700,
             lineHeight: 1.35,
             textAlign: isMobile ? 'center' : 'left',
-            maxWidth: isMobile ? '94vw' : '560px',
+            maxWidth: isMobile ? '94vw' : '460px',
             boxShadow: '0 8px 24px rgba(0,0,0,0.55)',
           }}
         >
@@ -1015,22 +1015,22 @@ export default function ScoreboardHUD({
         <div
           style={{
             position: 'fixed',
-            top: 10,
-            left: '50%',
-            transform: 'translateX(-50%)',
+            top: cinemaMode ? 52 : 10,
+            left: cinemaMode ? '50%' : 14,
+            transform: cinemaMode ? 'translateX(-50%)' : 'none',
             zIndex: 24,
             pointerEvents: 'none',
             background: 'linear-gradient(90deg, rgba(109,40,217,0.94), rgba(30,41,59,0.94))',
             border: '1px solid rgba(196,181,253,0.45)',
             borderRadius: 999,
-            padding: isMobile ? '4px 12px' : '5px 18px',
+            padding: isMobile ? '4px 12px' : '5px 16px',
             color: '#f8fafc',
             fontSize: isMobile ? 10 : 12,
             fontWeight: 700,
             letterSpacing: 0.4,
             boxShadow: '0 6px 20px rgba(0,0,0,0.45)',
             whiteSpace: 'nowrap',
-            maxWidth: '94vw',
+            maxWidth: cinemaMode ? '94vw' : '42vw',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
           }}
