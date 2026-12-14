@@ -68,6 +68,7 @@ export default function CricketCanvas({
     impactPos: null,
     lastShotName: null,
     autoDirectorLayout: false,
+    shotDirX: 0,
   })
   const callbacksRef = useRef({ onBallComplete, onStatusChange, onShotHit })
   callbacksRef.current = { onBallComplete, onStatusChange, onShotHit }
@@ -516,17 +517,30 @@ export default function CricketCanvas({
       if (sim.batSwingTimer > 0 && strikerBat) {
         sim.batSwingTimer = Math.max(0, sim.batSwingTimer - rawDt)
         const swing = Math.sin((sim.batSwingTimer / 0.4) * Math.PI)
-        strikerBat.rotation.x = -0.3 - swing * 1.55
+        const dirX = sim.shotDirX || 0
+        if (dirX < -6) {
+          // Leg-side Pull / Flick: horizontal sweep & body twist to leg-side
+          strikerBat.rotation.set(-0.5 - swing * 0.65, 0, swing * 1.35)
+          if (strikerMesh) strikerMesh.rotation.y = -swing * 0.85
+        } else if (dirX > 6) {
+          // Off-side Cover Drive / Cut: lean & arc bat toward off-side
+          strikerBat.rotation.set(-0.4 - swing * 1.15, 0, -swing * 1.1)
+          if (strikerMesh) strikerMesh.rotation.y = swing * 0.75
+        } else {
+          // Straight Drive / Lofted Six: full vertical bat arc straight down the ground
+          strikerBat.rotation.set(-0.3 - swing * 1.75, 0, 0)
+          if (strikerMesh) strikerMesh.rotation.y = 0
+        }
         if (strikerMesh) {
           const sR = strikerMesh.getObjectByName('rightArm')
           const sL = strikerMesh.getObjectByName('leftArm')
           const sT = strikerMesh.getObjectByName('playerTorso')
-          if (sR) sR.rotation.x = -swing * 1.2
-          if (sL) sL.rotation.x = -swing * 0.9
-          if (sT) sT.rotation.x = swing * 0.16
+          if (sR) { sR.rotation.x = -swing * 1.25; sR.rotation.z = dirX < -6 ? swing * 0.5 : dirX > 6 ? -swing * 0.45 : 0 }
+          if (sL) { sL.rotation.x = -swing * 0.95; sL.rotation.z = dirX < -6 ? swing * 0.4 : 0 }
+          if (sT) sT.rotation.x = swing * 0.2
         }
       } else if (strikerBat && sim.phase !== 'replay') {
-        strikerBat.rotation.x = -0.3
+        strikerBat.rotation.set(-0.3, 0, 0)
       }
 
       if (sim.phase === 'runup' && bowlerMesh && ballMesh) {
@@ -656,6 +670,7 @@ export default function CricketCanvas({
             if (sb.runs >= 4) playCrowdRoar(1.8)
             sim.phase = 'hit'
             sim.hitInfo = { timingLabel: sb.tag }
+            sim.shotDirX = sb.hitVel.x
             b.vel = { ...sb.hitVel }
             // Turn batsman toward the exact real shot direction!
             if (strikerMesh) {
@@ -955,6 +970,7 @@ export default function CricketCanvas({
         sim.phase = 'hit'
         sim.impactTimer = 0.25
         sim.impactPos = { ...sim.ballState.pos }
+        sim.shotDirX = hit.vel.x
         playBatHitSound(shotRequest.type === 'loft')
         sim.hitInfo = hit
         sim.ballState.vel = { ...hit.vel }

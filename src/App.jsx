@@ -87,12 +87,16 @@ export default function App() {
       spin: { length: 'Full / Flighted (3.8m)', line: 'Leg-Middle', swing: '3.8° Turn' },
     }
     const calc = delivMap[ball.deliveryType] || delivMap.pace
+    const shotZone = ball.hitVel
+      ? (ball.hitVel.x < -6 ? 'LEG-SIDE SHOT' : ball.hitVel.x > 6 ? 'OFF-SIDE SHOT' : 'STRAIGHT SHOT')
+      : null
     setTelemetry({
       speedKmh: ball.speedKmh || (ball.deliveryType === 'spin' ? 91 : 144),
       distanceM: ball.distanceM || null,
       length: calc.length,
       line: calc.line,
       swing: calc.swing,
+      shotZone,
     })
     setDeliveryReq((prev) => ({ seq: prev.seq + 1, type: ball.deliveryType, scriptedBall: ball }))
     if (ttsEnabled) {

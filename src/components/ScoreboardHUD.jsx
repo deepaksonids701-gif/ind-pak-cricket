@@ -766,6 +766,11 @@ export default function ScoreboardHUD({
               🎯 {telemetry.length} • {telemetry.line} • {telemetry.swing}
             </div>
           )}
+          {telemetry?.shotZone && (
+            <div style={{ ...panelStyle, padding: '6px 14px', fontSize: 12, fontWeight: 800, color: '#f472b6' }}>
+              🏏 {telemetry.shotZone}
+            </div>
+          )}
           {telemetry?.distanceM && (
             <div style={{ ...panelStyle, padding: '6px 14px', fontSize: 13, fontWeight: 800, color: '#fbbf24' }}>
               🚀 SIX DISTANCE: {telemetry.distanceM}M
