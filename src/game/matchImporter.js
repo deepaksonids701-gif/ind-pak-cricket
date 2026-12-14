@@ -16,6 +16,37 @@ const TEAM_SHORT = {
   'West Indies': 'WI',
 }
 
+const BALL_ORDINALS = ['पहली', 'दूसरी', 'तीसरी', 'चौथी', 'पाँचवीं', 'छठी']
+
+const HINDI_PLAYER_NAMES = {
+  'B Kumar': 'भुवनेश्वर कुमार',
+  'Arshdeep Singh': 'अर्शदीप सिंह',
+  'Mohammed Shami': 'मोहम्मद शमी',
+  'HH Pandya': 'हार्दिक पांड्या',
+  'R Ashwin': 'रविचंद्रन अश्विन',
+  'AR Patel': 'अक्षर पटेल',
+  'V Kohli': 'विराट कोहली',
+  'RG Sharma': 'रोहित शर्मा',
+  'KL Rahul': 'केएल राहुल',
+  'SA Yadav': 'सूर्यकुमार यादव',
+  'KD Karthik': 'दिनेश कार्तिक',
+  'Babar Azam': 'बाबर आज़म',
+  'Mohammad Rizwan': 'मोहम्मद रिज़वान',
+  'Shan Masood': 'शान मसूद',
+  'Iftikhar Ahmed': 'इफ़्तिख़ार अहमद',
+  'Shadab Khan': 'शादाब ख़ान',
+  'Haider Ali': 'हैदर अली',
+  'Mohammad Nawaz': 'मोहम्मद नवाज़',
+  'Asif Ali': 'आसिफ़ अली',
+  'Shaheen Shah Afridi': 'शाहीन अफ़रीदी',
+  'Haris Rauf': 'हरिस रऊफ़',
+  'Naseem Shah': 'नसीम शाह',
+}
+
+function toHindiName(name) {
+  return HINDI_PLAYER_NAMES[name] || name
+}
+
 function shortCode(name) {
   return TEAM_SHORT[name] || String(name || 'T1').slice(0, 3).toUpperCase()
 }
@@ -87,6 +118,10 @@ export function parseMatchJSON(raw) {
           const overBall = `${overNum}.${ballInOver || 1}${extraTag ? ` (${extraTag})` : ''}`
           const oversAfter = ballInOver >= 6 && isValidBall ? `${overNum + 1}.0` : `${overNum}.${ballInOver}`
           const shotInfo = pickShotFromPack(runsTotal, isWicket, legalCount + overNum)
+          const ballOrdinal = BALL_ORDINALS[Math.max(0, Math.min(5, (ballInOver || 1) - 1))]
+          const bowlerHi = toHindiName(del.bowler || 'Bowler')
+          const batterHi = toHindiName(del.batter || 'Batter')
+          const runupTTS = `${overNum + 1}वें ओवर की ${ballOrdinal} गेंद${extraTag ? ` (${extraTag})` : ''}: ${bowlerHi} गेंद डालने आ रहे हैं, सामने ${batterHi} तैयार हैं।`
 
           balls.push({
             overBall,
@@ -105,7 +140,8 @@ export function parseMatchJSON(raw) {
             speedKmh: 132 + ((legalCount * 7) % 18),
             distanceM: runsTotal >= 6 ? 78 + ((legalCount * 5) % 16) : null,
             hitVel: shotInfo.hitVel,
-            commentatorTTS: buildHindiCommentary(overBall, del.bowler, del.batter, runsTotal, isWicket, extraTag, shotInfo),
+            runupTTS,
+            commentatorTTS: buildHindiCommentary(overBall, bowlerHi, batterHi, runsTotal, isWicket, extraTag, shotInfo),
             playerTTS: isWicket
               ? `${del.bowler}: बड़ा विकेट मिल गया!`
               : runsTotal >= 4
