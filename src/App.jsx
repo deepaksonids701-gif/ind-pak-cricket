@@ -61,6 +61,7 @@ export default function App() {
   const [celebration, setCelebration] = useState(null)
   const [telemetry, setTelemetry] = useState(null)
   const activeRealBallRef = useRef(null)
+  const shotSpokenRef = useRef(false)
 
   const [deliveryReq, setDeliveryReq] = useState({ seq: 0, type: 'pace', scriptedBall: null })
   const [shotReq, setShotReq] = useState({ seq: 0, type: 'loft' })
@@ -100,6 +101,7 @@ export default function App() {
       swing: calc.swing,
       shotZone,
     })
+    shotSpokenRef.current = false
     setDeliveryReq((prev) => ({ seq: prev.seq + 1, type: ball.deliveryType, scriptedBall: ball }))
     if (ttsEnabled) {
       const runupText = ball.runupTTS || `${ball.overBall}: ${ball.bowler} गेंद डालने आ रहे हैं, सामने ${ball.batter}।`
@@ -111,6 +113,7 @@ export default function App() {
 
   const handleShotHit = useCallback((ball) => {
     if (ttsEnabled && ball?.commentatorTTS) {
+      shotSpokenRef.current = true
       // Queue shot call smoothly without cutting off the end of run-up commentary
       speakSingleEvent(ball.commentatorTTS, 'commentator', '🎙️ Shot & Direction', setSubtitle, false)
     }
@@ -411,7 +414,7 @@ export default function App() {
         }
       }
       if (ttsEnabledRef.current) {
-        speakPostBallSequence(realBall, setSubtitle).then(finishAndAdvance)
+        speakPostBallSequence(realBall, setSubtitle, !shotSpokenRef.current).then(finishAndAdvance)
       } else {
         setSubtitle({ role: 'commentator', label: '🎙️ Commentator', text: realBall.commentatorTTS })
         setTimeout(finishAndAdvance, 2500)

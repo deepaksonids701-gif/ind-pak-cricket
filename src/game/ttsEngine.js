@@ -1,6 +1,9 @@
 // Multi-Voice Web Speech TTS Engine (Commentator, Players, Crowd)
+// Fixes Chrome GC utterance drop, cancel()+speak() race, colon-stripping on commentator lines, and strict subtitle sync
 
 let activeRunId = 0
+const activeUtterances = new Set()
+let speechQueue = Promise.resolve()
 
 function pickHindiVoice(voices) {
   return (
@@ -13,6 +16,8 @@ function pickHindiVoice(voices) {
 
 export function stopTTS() {
   activeRunId += 1
+  speechQueue = Promise.resolve()
+  activeUtterances.clear()
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel()
   }
@@ -36,97 +41,124 @@ function getPlayerVoiceProfile(text) {
   return { pitch: 1.04, rate: 1.02 }
 }
 
-export function speakLine(text, role = 'commentator') {
+function cleanSpokenText(text, role) {
+  if (!text) return ''
+  // NEVER strip before ':' on commentator lines (e.g. "0.1 ओवर: ..." or "पहली गेंद: ...")
+  if (role === 'commentator') return text.trim()
+  return text.includes(':') ? text.split(':').slice(1).join(':').trim() : text.trim()
+}
+
+export function speakLine(text, role = 'commentator', onStartCb = null) {
   return new Promise((resolve) => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !text) {
+    const clean = (text || '').trim()
+    if (typeof window === 'undefined' || !('speechSynthesis' in window) || !clean) {
+      onStartCb?.()
       resolve()
       return
     }
     const synth = window.speechSynthesis
-    const utter = new SpeechSynthesisUtterance(text)
+    const utter = new SpeechSynthesisUtterance(clean)
+    activeUtterances.add(utter)
+
     const voices = synth.getVoices()
     const hiVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('hi') || v.lang.toLowerCase().includes('en-in'))
-    const voice = hiVoices[0] || pickHindiVoice(voices)
+    let voice = hiVoices[0] || pickHindiVoice(voices)
+
+    if (role === 'commentator') {
+      utter.rate = 1.08
+      utter.pitch = 0.95
+    } else if (role === 'player') {
+      const prof = getPlayerVoiceProfile(clean)
+      utter.rate = prof.rate
+      utter.pitch = prof.pitch
+      if (hiVoices.length > 1 && prof.pitch > 1.0) {
+        voice = hiVoices[1]
+      }
+    } else if (role === 'umpire') {
+      utter.rate = 0.98
+      utter.pitch = 0.84
+    } else {
+      utter.rate = 1.14
+      utter.pitch = 1.22
+    }
+
     if (voice) utter.voice = voice
     utter.lang = voice?.lang || 'hi-IN'
 
-    if (role === 'commentator') {
-      utter.rate = 1.06
-      utter.pitch = 0.94
-    } else if (role === 'player') {
-      const prof = getPlayerVoiceProfile(text)
-      utter.rate = prof.rate
-      utter.pitch = prof.pitch
-      // Alternate voice if multiple Hindi/Indian voices exist on Windows
-      if (hiVoices.length > 1 && prof.pitch > 1.0) {
-        utter.voice = hiVoices[1]
-      }
-    } else if (role === 'umpire') {
-      utter.rate = 0.96
-      utter.pitch = 0.82
-    } else {
-      utter.rate = 1.14
-      utter.pitch = 1.24
+    let settled = false
+    const done = () => {
+      if (settled) return
+      settled = true
+      clearTimeout(fallbackTimer)
+      activeUtterances.delete(utter)
+      resolve()
     }
 
-    utter.onend = () => resolve()
-    utter.onerror = () => resolve()
+    // Safety fallback if Chrome's speechSynthesis hangs or is muted in headless mode
+    const estMs = Math.max(4500, Math.min(18000, clean.length * 95))
+    const fallbackTimer = setTimeout(done, estMs)
+
+    utter.onstart = () => {
+      onStartCb?.()
+    }
+    utter.onend = done
+    utter.onerror = done
+
+    onStartCb?.()
     synth.speak(utter)
   })
 }
 
 export function speakSingleEvent(text, role = 'commentator', label = '🎙️ Live', onSubtitle, interrupt = true) {
-  if (!text) return
+  if (!text) return Promise.resolve()
   if (interrupt) stopTTS()
-  const spoken = text.includes(':') ? text.split(':').slice(1).join(':').trim() : text
-  onSubtitle?.({ role, label, text })
-  speakLine(spoken, role)
+  const myId = activeRunId
+  const spoken = cleanSpokenText(text, role)
+
+  const run = async () => {
+    if (myId !== activeRunId) return
+    if (interrupt) await new Promise((r) => setTimeout(r, 45))
+    if (myId !== activeRunId) return
+    await speakLine(spoken, role, () => {
+      if (myId === activeRunId) onSubtitle?.({ role, label, text })
+    })
+  }
+
+  speechQueue = speechQueue.then(run, run)
+  return speechQueue
 }
 
-export async function speakPostBallSequence(ball, onSubtitle) {
-  if (!ball) return
-  // Let any short shot-call finish or smoothly transition into post-ball reactions
+export function speakPostBallSequence(ball, onSubtitle, includeCommentator = false) {
+  if (!ball) return Promise.resolve()
   const myId = activeRunId
 
   const steps = [
+    ...(includeCommentator && ball.commentatorTTS
+      ? [{ role: 'commentator', label: '🎙️ Ball Result', text: ball.commentatorTTS }]
+      : []),
     ...(ball.umpireTTS ? [{ role: 'umpire', label: '☝️ Umpire / 3rd Umpire', text: ball.umpireTTS }] : []),
-    { role: 'player', label: '🏏 On-Pitch Players', text: ball.playerTTS },
+    ...(ball.playerTTS ? [{ role: 'player', label: '🏏 On-Pitch Players', text: ball.playerTTS }] : []),
     ...(ball.dugoutTTS ? [{ role: 'player', label: '🏟️ Dugout / Bench', text: ball.dugoutTTS }] : []),
-    { role: 'crowd', label: '📣 Stadium Crowd', text: ball.crowdTTS },
+    ...(ball.crowdTTS ? [{ role: 'crowd', label: '📣 Stadium Crowd', text: ball.crowdTTS }] : []),
     ...(ball.rivalCrowdTTS ? [{ role: 'crowd', label: '📣 Rival Stand', text: ball.rivalCrowdTTS }] : []),
   ]
 
-  for (const s of steps) {
-    if (myId !== activeRunId) return
-    onSubtitle?.({ role: s.role, label: s.label, text: s.text })
-    const spoken = s.text.includes(':') ? s.text.split(':').slice(1).join(':').trim() : s.text
-    const profile = s.role === 'player' ? getPlayerVoiceProfile(s.text) : null
-    if (profile) {
-      await new Promise((resolve) => {
-        if (typeof window === 'undefined' || !('speechSynthesis' in window) || !spoken) {
-          resolve()
-          return
-        }
-        const synth = window.speechSynthesis
-        const utter = new SpeechSynthesisUtterance(spoken)
-        const voices = synth.getVoices()
-        const hiVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('hi') || v.lang.toLowerCase().includes('en-in'))
-        const voice = (hiVoices.length > 1 && profile.pitch > 1.0 ? hiVoices[1] : hiVoices[0]) || pickHindiVoice(voices)
-        if (voice) utter.voice = voice
-        utter.lang = voice?.lang || 'hi-IN'
-        utter.pitch = profile.pitch
-        utter.rate = profile.rate
-        utter.onend = () => resolve()
-        utter.onerror = () => resolve()
-        synth.speak(utter)
+  const run = async () => {
+    for (const s of steps) {
+      if (myId !== activeRunId) return
+      const spoken = cleanSpokenText(s.text, s.role)
+      if (!spoken) continue
+      await speakLine(spoken, s.role, () => {
+        if (myId === activeRunId) onSubtitle?.({ role: s.role, label: s.label, text: s.text })
       })
-    } else {
-      await speakLine(spoken, s.role)
+    }
+    if (myId === activeRunId) {
+      onSubtitle?.(null)
     }
   }
-  if (myId === activeRunId) {
-    onSubtitle?.(null)
-  }
+
+  speechQueue = speechQueue.then(run, run)
+  return speechQueue
 }
 
 export async function speakBallSequence(ball, onSubtitle) {
@@ -141,43 +173,22 @@ export async function speakBallSequence(ball, onSubtitle) {
 
   const steps = [
     ...(runupText ? [{ role: 'commentator', label: '🎙️ Live Run-Up', text: runupText }] : []),
-    { role: 'commentator', label: '🎙️ Shot & Direction', text: ball.commentatorTTS },
+    ...(ball.commentatorTTS ? [{ role: 'commentator', label: '🎙️ Shot & Direction', text: ball.commentatorTTS }] : []),
     ...(ball.umpireTTS ? [{ role: 'umpire', label: '☝️ Umpire / 3rd Umpire', text: ball.umpireTTS }] : []),
-    { role: 'player', label: '🏏 On-Pitch Players', text: ball.playerTTS },
+    ...(ball.playerTTS ? [{ role: 'player', label: '🏏 On-Pitch Players', text: ball.playerTTS }] : []),
     ...(ball.dugoutTTS ? [{ role: 'player', label: '🏟️ Dugout / Bench', text: ball.dugoutTTS }] : []),
-    { role: 'crowd', label: '📣 Stadium Crowd', text: ball.crowdTTS },
+    ...(ball.crowdTTS ? [{ role: 'crowd', label: '📣 Stadium Crowd', text: ball.crowdTTS }] : []),
     ...(ball.rivalCrowdTTS ? [{ role: 'crowd', label: '📣 Rival Stand', text: ball.rivalCrowdTTS }] : []),
   ]
 
+  await new Promise((r) => setTimeout(r, 45))
   for (const s of steps) {
     if (myId !== activeRunId) return
-    onSubtitle?.({ role: s.role, label: s.label, text: s.text })
-    // Strip speaker prefix (e.g. "दर्शक: " or "विराट कोहली: ") so TTS speaks naturally
-    const spoken = s.text.includes(':') ? s.text.split(':').slice(1).join(':').trim() : s.text
-    // Pass full s.text to detect which player is speaking for unique pitch/voice, while speaking `spoken`
-    const profile = s.role === 'player' ? getPlayerVoiceProfile(s.text) : null
-    if (profile) {
-      await new Promise((resolve) => {
-        if (typeof window === 'undefined' || !('speechSynthesis' in window) || !spoken) {
-          resolve()
-          return
-        }
-        const synth = window.speechSynthesis
-        const utter = new SpeechSynthesisUtterance(spoken)
-        const voices = synth.getVoices()
-        const hiVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('hi') || v.lang.toLowerCase().includes('en-in'))
-        const voice = (hiVoices.length > 1 && profile.pitch > 1.0 ? hiVoices[1] : hiVoices[0]) || pickHindiVoice(voices)
-        if (voice) utter.voice = voice
-        utter.lang = voice?.lang || 'hi-IN'
-        utter.pitch = profile.pitch
-        utter.rate = profile.rate
-        utter.onend = () => resolve()
-        utter.onerror = () => resolve()
-        synth.speak(utter)
-      })
-    } else {
-      await speakLine(spoken, s.role)
-    }
+    const spoken = cleanSpokenText(s.text, s.role)
+    if (!spoken) continue
+    await speakLine(spoken, s.role, () => {
+      if (myId === activeRunId) onSubtitle?.({ role: s.role, label: s.label, text: s.text })
+    })
   }
   if (myId === activeRunId) {
     onSubtitle?.(null)
