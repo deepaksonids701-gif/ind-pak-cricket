@@ -62,6 +62,7 @@ export default function App() {
   const [telemetry, setTelemetry] = useState(null)
   const activeRealBallRef = useRef(null)
   const shotSpokenRef = useRef(false)
+  const bowlerFiguresRef = useRef({})
 
   const [deliveryReq, setDeliveryReq] = useState({ seq: 0, type: 'pace', scriptedBall: null })
   const [shotReq, setShotReq] = useState({ seq: 0, type: 'loft' })
@@ -78,6 +79,15 @@ export default function App() {
     const ball = storyBalls[storyIndex]
     activeRealBallRef.current = ball
     setStoryIndex((i) => i + 1)
+    setMoment((prev) => ({
+      ...prev,
+      striker: prev.striker.name === ball.batter ? prev.striker : (prev.nonStriker.name === ball.batter ? prev.nonStriker : { name: ball.batter, runs: 0, balls: 0 }),
+      nonStriker: prev.nonStriker.name === ball.nonStriker ? prev.nonStriker : (prev.striker.name === ball.nonStriker ? prev.striker : { name: ball.nonStriker || prev.nonStriker.name, runs: 0, balls: 0 }),
+      bowler: prev.bowler.name === ball.bowler ? prev.bowler : (() => {
+        const bf = bowlerFiguresRef.current[ball.bowler] || { balls: 0, runs: 0, wickets: 0 }
+        return { name: ball.bowler, overs: `${Math.floor(bf.balls / 6)}.${bf.balls % 6}-0-${bf.runs}-${bf.wickets}` }
+      })(),
+    }))
     // Auto-show Player Profile Card when a new batter arrives at the crease
     if (ball.batter !== moment.striker.name && PLAYER_CAREER_STATS[ball.batter]) {
       setSpotlightPlayer(ball.batter)
@@ -144,6 +154,7 @@ export default function App() {
     setSubtitle(null)
     setStoryIndex(0)
     activeRealBallRef.current = null
+    bowlerFiguresRef.current = {}
     setPartnership({ runs: 0, balls: 0 })
     setWagonShots([])
     setMatchPhase(innIdx === 0 ? 'INNINGS_1' : 'INNINGS_2')
@@ -391,13 +402,19 @@ export default function App() {
             balls: realBall.isValidBall ? 1 : 0,
           }
         }
+        const bf = (bowlerFiguresRef.current[realBall.bowler] ||= { balls: 0, runs: 0, wickets: 0 })
+        if (realBall.isValidBall) bf.balls += 1
+        bf.runs += realBall.runs
+        if (realBall.isWicket) bf.wickets += 1
+        const bowlerOvers = `${Math.floor(bf.balls / 6)}.${bf.balls % 6}-0-${bf.runs}-${bf.wickets}`
+
         return {
           ...prev,
           runs: prev.runs + realBall.runs,
           wickets: realBall.isWicket ? Math.min(10, prev.wickets + 1) : prev.wickets,
           overs: realBall.oversAfter,
           ballsLeft: realBall.isValidBall ? Math.max(0, prev.ballsLeft - 1) : prev.ballsLeft,
-          bowler: { ...prev.bowler, name: realBall.bowler },
+          bowler: { name: realBall.bowler, overs: bowlerOvers },
           striker: nextStriker,
           nonStriker: nextNonStriker,
           recentBalls: [...prev.recentBalls.slice(1), realBall.tag],
