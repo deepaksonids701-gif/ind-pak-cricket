@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CAMERA_PRESETS, MOMENT_PRESETS, PLAYER_CAREER_STATS, PLAYING_XI } from '../game/cricketConstants.js'
 import { DELIVERY_TYPES, SHOT_TYPES } from '../game/cricketEngine.js'
 import { MCG_2022_BALLS } from '../game/authenticMatchData.js'
@@ -113,8 +113,18 @@ export default function ScoreboardHUD({
   partnership,
   onLoadFull40Over,
   storyBalls,
+  isPlayingMatch,
+  onTogglePlayPause,
 }) {
   const [showScript, setShowScript] = useState(false)
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768)
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 768)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
   if (!hudVisible) {
     return (
       <button
@@ -145,19 +155,65 @@ export default function ScoreboardHUD({
 
   return (
     <>
+      {/* Master Play / Pause 40-Over Match Manager Button (always accessible on Mobile & Desktop) */}
+      <div
+        style={{
+          position: 'fixed',
+          top: isMobile ? 10 : 14,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 30,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+        }}
+      >
+        <button
+          onClick={onTogglePlayPause}
+          style={{
+            padding: isMobile ? '8px 14px' : '8px 18px',
+            borderRadius: 999,
+            border: '2px solid rgba(255,255,255,0.35)',
+            background: isPlayingMatch
+              ? 'linear-gradient(135deg, #dc2626, #991b1b)'
+              : 'linear-gradient(135deg, #16a34a, #15803d)',
+            color: '#fff',
+            fontSize: isMobile ? 12 : 13,
+            fontWeight: 800,
+            cursor: 'pointer',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
+          }}
+        >
+          {isPlayingMatch ? '⏸ Pause Match' : '▶ Play 40-Over Match'}
+        </button>
+        {isMobile && !cinemaMode && (
+          <button
+            onClick={() => setMobileMenuOpen((o) => !o)}
+            style={{
+              ...btnStyle(mobileMenuOpen, '#2563eb'),
+              borderRadius: 999,
+              padding: '8px 12px',
+            }}
+          >
+            {mobileMenuOpen ? '✕ Close' : '☰ Controls'}
+          </button>
+        )}
+      </div>
+
       {/* Top Studio Bar + Left Control Bar in one non-overlapping flex column */}
-      {!cinemaMode ? (
+      {!cinemaMode && (!isMobile || mobileMenuOpen) ? (
         <div
           style={{
             position: 'fixed',
-            top: 14,
-            left: 14,
-            right: 14,
+            top: isMobile ? 52 : 56,
+            left: isMobile ? 8 : 14,
+            right: isMobile ? 8 : 14,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'flex-start',
-            gap: 10,
+            gap: 8,
             pointerEvents: 'none',
+            zIndex: 20,
           }}
         >
           <div
@@ -412,16 +468,16 @@ export default function ScoreboardHUD({
         </div>
         </div>
       </div>
-      ) : (
-        <div style={{ position: 'fixed', top: 16, right: 18, display: 'flex', alignItems: 'center', gap: 10 }}>
-          <div style={{ ...panelStyle, padding: '5px 12px', fontSize: 12, fontWeight: 800, color: '#ef4444', letterSpacing: 1 }}>
-            ● LIVE • MCG BROADCAST
+      ) : cinemaMode ? (
+        <div style={{ position: 'fixed', top: 12, right: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ ...panelStyle, padding: '4px 10px', fontSize: 11, fontWeight: 800, color: '#ef4444', letterSpacing: 0.8 }}>
+            ● LIVE
           </div>
-          <button onClick={onToggleCinemaMode} style={{ ...btnStyle(false), opacity: 0.7 }}>
-            Exit Cinema (V)
+          <button onClick={onToggleCinemaMode} style={{ ...btnStyle(false), opacity: 0.75, fontSize: 11 }}>
+            Exit (V)
           </button>
         </div>
-      )}
+      ) : null}
 
       {/* 3-Panel Split-Screen Dividers & Labels */}
       {viewMode === '3d' && splitView && (
@@ -803,112 +859,118 @@ export default function ScoreboardHUD({
       <div
         style={{
           position: 'fixed',
-          bottom: 118,
+          bottom: isMobile ? 92 : 118,
           left: '50%',
           transform: 'translateX(-50%)',
           ...panelStyle,
-          padding: '4px 12px',
+          padding: '4px 10px',
           display: 'flex',
           alignItems: 'center',
-          gap: 10,
-          minWidth: 420,
-          maxWidth: '90vw',
+          gap: 8,
+          width: isMobile ? '94vw' : 440,
+          maxWidth: '94vw',
         }}
       >
-        <span style={{ fontSize: 10, fontWeight: 800, color: '#60a5fa' }}>
-          {moment.battingTeam} PRESSURE {batPressurePct}%
+        <span style={{ fontSize: isMobile ? 9 : 10, fontWeight: 800, color: '#60a5fa', whiteSpace: 'nowrap' }}>
+          {moment.battingTeam} {batPressurePct}%
         </span>
         <div style={{ flex: 1, height: 6, borderRadius: 4, background: '#16a34a', overflow: 'hidden' }}>
           <div style={{ width: `${batPressurePct}%`, height: '100%', background: '#2563eb', transition: 'width 0.5s ease' }} />
         </div>
-        <span style={{ fontSize: 10, fontWeight: 800, color: '#4ade80' }}>
-          {moment.bowlingTeam} PRESSURE {bowlPressurePct}%
+        <span style={{ fontSize: isMobile ? 9 : 10, fontWeight: 800, color: '#4ade80', whiteSpace: 'nowrap' }}>
+          {moment.bowlingTeam} {bowlPressurePct}%
         </span>
       </div>
 
-      {/* Bottom Broadcast TV Scoreboard */}
+      {/* Bottom Broadcast TV Scoreboard (Responsive for 9:16 Mobile & 16:9 Desktop) */}
       <div
         style={{
           position: 'fixed',
-          bottom: 18,
+          bottom: isMobile ? 10 : 18,
           left: '50%',
           transform: 'translateX(-50%)',
           ...panelStyle,
           display: 'flex',
+          flexWrap: isMobile ? 'wrap' : 'nowrap',
           alignItems: 'stretch',
           overflow: 'hidden',
-          minWidth: 680,
-          maxWidth: '94vw',
+          width: isMobile ? '96vw' : 'auto',
+          minWidth: isMobile ? 0 : 680,
+          maxWidth: '96vw',
         }}
       >
         <div
           style={{
             background: batColor,
-            padding: '10px 18px',
+            padding: isMobile ? '6px 10px' : '10px 18px',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'center',
-            minWidth: 140,
+            minWidth: isMobile ? 105 : 140,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, opacity: 0.95 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: isMobile ? 10 : 11, fontWeight: 700, opacity: 0.95 }}>
             <TeamFlag team={moment.battingTeam} />
             <span>{moment.battingTeam} vs {moment.bowlingTeam}</span>
             <TeamFlag team={moment.bowlingTeam} />
           </div>
-          <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.1 }}>
+          <div style={{ fontSize: isMobile ? 18 : 24, fontWeight: 800, lineHeight: 1.1 }}>
             {moment.runs}/{moment.wickets}
           </div>
-          <div style={{ fontSize: 12, opacity: 0.9 }}>OVERS {moment.overs}</div>
+          <div style={{ fontSize: isMobile ? 10 : 12, opacity: 0.9 }}>OV {moment.overs}</div>
         </div>
 
-        <div style={{ padding: '10px 18px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4, borderRight: '1px solid rgba(255,255,255,0.12)' }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: '#f8fafc' }}>
+        <div style={{ padding: isMobile ? '6px 10px' : '10px 18px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3, borderRight: '1px solid rgba(255,255,255,0.12)', flex: isMobile ? 1 : 'none' }}>
+          <div style={{ fontSize: isMobile ? 11 : 13, fontWeight: 700, color: '#f8fafc' }}>
             * {moment.striker.name} <span style={{ color: '#fbbf24' }}>{moment.striker.runs}</span>{' '}
-            <span style={{ color: '#94a3b8', fontSize: 11 }}>({moment.striker.balls})</span>
+            <span style={{ color: '#94a3b8', fontSize: 10 }}>({moment.striker.balls})</span>
           </div>
-          <div style={{ fontSize: 13, color: '#cbd5e1' }}>
+          <div style={{ fontSize: isMobile ? 11 : 13, color: '#cbd5e1' }}>
             &nbsp;&nbsp;{moment.nonStriker.name} <span style={{ color: '#f8fafc' }}>{moment.nonStriker.runs}</span>{' '}
-            <span style={{ color: '#94a3b8', fontSize: 11 }}>({moment.nonStriker.balls})</span>
+            <span style={{ color: '#94a3b8', fontSize: 10 }}>({moment.nonStriker.balls})</span>
           </div>
         </div>
 
-        <div style={{ padding: '10px 18px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4, borderRight: '1px solid rgba(255,255,255,0.12)' }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: '#4ade80' }}>
-            {moment.bowler.name}
+        {!isMobile && (
+          <div style={{ padding: '10px 18px', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 4, borderRight: '1px solid rgba(255,255,255,0.12)' }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: '#4ade80' }}>
+              {moment.bowler.name}
+            </div>
+            <div style={{ fontSize: 12, color: '#94a3b8' }}>{moment.bowler.overs}</div>
+            <div style={{ display: 'flex', gap: 4, marginTop: 2 }}>
+              {moment.recentBalls.map((b, idx) => (
+                <span
+                  key={idx}
+                  style={{
+                    width: 20,
+                    height: 20,
+                    borderRadius: '50%',
+                    background: b === '6' ? '#f59e0b' : b === '4' ? '#2563eb' : b === 'W' ? '#dc2626' : '#334155',
+                    color: '#fff',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {b}
+                </span>
+              ))}
+            </div>
           </div>
-          <div style={{ fontSize: 12, color: '#94a3b8' }}>{moment.bowler.overs}</div>
-          <div style={{ display: 'flex', gap: 4, marginTop: 2 }}>
-            {moment.recentBalls.map((b, idx) => (
-              <span
-                key={idx}
-                style={{
-                  width: 20,
-                  height: 20,
-                  borderRadius: '50%',
-                  background: b === '6' ? '#f59e0b' : b === '4' ? '#2563eb' : b === 'W' ? '#dc2626' : '#334155',
-                  color: '#fff',
-                  fontSize: 11,
-                  fontWeight: 700,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {b}
-              </span>
-            ))}
-          </div>
-        </div>
+        )}
 
-        <div style={{ padding: '10px 18px', display: 'flex', flexDirection: 'column', justifyContent: 'center', background: 'rgba(251, 191, 36, 0.12)' }}>
-          <div style={{ fontSize: 11, color: '#fbbf24', fontWeight: 700 }}>TARGET {moment.target}</div>
-          <div style={{ fontSize: 15, fontWeight: 800, color: '#fff' }}>
+        <div style={{ padding: isMobile ? '6px 10px' : '10px 18px', display: 'flex', flexDirection: 'column', justifyContent: 'center', background: 'rgba(251, 191, 36, 0.12)' }}>
+          <div style={{ fontSize: isMobile ? 9 : 11, color: '#fbbf24', fontWeight: 700 }}>TARGET {moment.target}</div>
+          <div style={{ fontSize: isMobile ? 12 : 15, fontWeight: 800, color: '#fff' }}>
             NEED {runsNeeded} OFF {moment.ballsLeft}
           </div>
-          <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2 }}>
-            Enter Bowl • Space/W/A/D Hit • H Hide HUD
-          </div>
+          {!isMobile && (
+            <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2 }}>
+              Enter Bowl • Space/W/A/D Hit • H Hide HUD
+            </div>
+          )}
         </div>
       </div>
     </>

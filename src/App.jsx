@@ -175,6 +175,32 @@ export default function App() {
     }
   }, [loadInningState])
 
+  const handleTogglePlayPause = useCallback(async () => {
+    if (autoPlayStory) {
+      stopTTS()
+      setAutoPlayStory(false)
+      setStatusText('Paused — Press Play to resume')
+      return
+    }
+    if (!importedMatch && storyBalls.length <= 15) {
+      // Auto-load the Full 40-Over MCG 2022 match and start playing!
+      try {
+        setStatusText('Loading Full 40-Over MCG 2022...')
+        const res = await fetch(`${import.meta.env.BASE_URL}matches/ind_pak_mcg_2022.json`)
+        if (res.ok) {
+          const parsed = parseMatchJSON(await res.json())
+          setImportedMatch(parsed)
+          loadInningState(parsed, 0)
+        }
+      } catch {
+        // Fallback to currently loaded balls
+      }
+    }
+    setTtsEnabled(true)
+    setAutoPlayStory(true)
+    setAutoKickoff((k) => k + 1)
+  }, [autoPlayStory, importedMatch, storyBalls.length, loadInningState])
+
   const handleUploadMatchJSON = useCallback(async (file) => {
     try {
       const text = await file.text()
@@ -545,6 +571,8 @@ export default function App() {
         partnership={partnership}
         onLoadFull40Over={handleLoadFull40Over}
         storyBalls={storyBalls}
+        isPlayingMatch={autoPlayStory}
+        onTogglePlayPause={handleTogglePlayPause}
       />
     </div>
   )
