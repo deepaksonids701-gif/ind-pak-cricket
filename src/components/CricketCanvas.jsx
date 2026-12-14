@@ -3,7 +3,8 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { CAMERA_PRESETS, HALF_PITCH } from '../game/cricketConstants.js'
 import { createStadium } from '../game/createStadium.js'
-import { createPlayersGroup, createNameTagSprite } from '../game/createPlayers.js'
+import { createPlayersGroup, createNameTagSprite, syncPlayerAppearance } from '../game/createPlayers.js'
+import { getCharacterSheet } from '../game/playerCharacterSheets.js'
 import { classifyOutcome, computeBallRelease, evaluateShotHit, GRAVITY } from '../game/cricketEngine.js'
 import { playBatHitSound, playCrowdRoar, playWicketSound } from '../game/soundEffects.js'
 import { getDirectorShot } from '../game/broadcastDirector.js'
@@ -84,6 +85,17 @@ export default function CricketCanvas({
   useEffect(() => {
     simRef.current.autoDirectorLayout = Boolean(autoDirectorLayout)
   }, [autoDirectorLayout])
+
+  useEffect(() => {
+    const pg = playersGroupRef.current
+    if (!pg) return
+    const sMesh = pg.getObjectByName('strikerMesh')
+    const nMesh = pg.getObjectByName('nonStrikerMesh')
+    const bMesh = pg.getObjectByName('bowlerMesh')
+    if (strikerName && sMesh) simRef.current.strikerSheet = syncPlayerAppearance(sMesh, strikerName, battingTeam)
+    if (nonStrikerName && nMesh) syncPlayerAppearance(nMesh, nonStrikerName, battingTeam)
+    if (bowlerName && bMesh) simRef.current.bowlerSheet = syncPlayerAppearance(bMesh, bowlerName, bowlingTeam)
+  }, [strikerName, nonStrikerName, bowlerName, battingTeam, bowlingTeam])
 
   useEffect(() => {
     const sim = simRef.current
@@ -631,31 +643,43 @@ export default function CricketCanvas({
           if (sL) { sL.rotation.x = -swing * 0.95; sL.rotation.z = dirX < -6 ? swing * 0.4 : 0 }
           if (sT) sT.rotation.x = swing * 0.2
         }
+      } else if (sim.defendTimer > 0 && strikerBat && strikerMesh) {
+        sim.defendTimer = Math.max(0, sim.defendTimer - rawDt)
+        const def = Math.sin((sim.defendTimer / 0.45) * Math.PI)
+        strikerBat.rotation.set(-0.3 - def * 0.55, 0, 0)
+        const sR = strikerMesh.getObjectByName('rightArm')
+        const sL = strikerMesh.getObjectByName('leftArm')
+        const sT = strikerMesh.getObjectByName('playerTorso')
+        if (sR) sR.rotation.x = -def * 0.65
+        if (sL) sL.rotation.x = -def * 0.55
+        if (sT) sT.rotation.x = def * 0.14
       } else if (strikerBat && sim.phase !== 'replay') {
         strikerBat.rotation.set(-0.3, 0, 0)
       }
 
       if (sim.phase === 'runup' && bowlerMesh && ballMesh) {
         waveGroup.visible = false
-        sim.bowlerZ -= 3.2 * dt
+        const isSpin = sim.bowlerSheet?.bowling === 'spin'
+        const isLeftArm = sim.bowlerSheet?.hand === 'left'
+        sim.bowlerZ -= (isSpin ? 2.0 : 3.4) * dt
         bowlerMesh.position.z = sim.bowlerZ
-        // Natural jogging stride first, then 1 clean over-arm bowling action in final 1.2m!
-        const bRight = bowlerMesh.getObjectByName('rightArm')
-        const bLeft = bowlerMesh.getObjectByName('leftArm')
+        const bowlArm = bowlerMesh.getObjectByName(isLeftArm ? 'leftArm' : 'rightArm')
+        const braceArm = bowlerMesh.getObjectByName(isLeftArm ? 'rightArm' : 'leftArm')
+        const armX = isLeftArm ? -0.45 : 0.45
         if (sim.bowlerZ > HALF_PITCH + 0.9) {
-          const jog = (HALF_PITCH + 4.5 - sim.bowlerZ) * 3.8
-          if (bRight) bRight.rotation.x = Math.sin(jog) * 0.65
-          if (bLeft) bLeft.rotation.x = -Math.sin(jog) * 0.65
-          ballMesh.position.set(0.45, 1.32, sim.bowlerZ - 0.25)
+          const jog = (HALF_PITCH + 4.5 - sim.bowlerZ) * (isSpin ? 2.8 : 4.0)
+          if (bowlArm) bowlArm.rotation.x = Math.sin(jog) * 0.65
+          if (braceArm) braceArm.rotation.x = -Math.sin(jog) * 0.65
+          ballMesh.position.set(armX, 1.32, sim.bowlerZ - 0.25)
         } else {
           const releaseP = Math.min(1, (HALF_PITCH + 0.9 - sim.bowlerZ) / 1.2)
-          if (bRight) bRight.rotation.x = -releaseP * Math.PI * 1.6
-          if (bLeft) bLeft.rotation.x = -0.6
-          ballMesh.position.set(0.45, 1.35 + Math.sin(releaseP * Math.PI) * 0.65, sim.bowlerZ - 0.3)
+          if (bowlArm) bowlArm.rotation.x = -releaseP * Math.PI * (isSpin ? 1.25 : 1.65)
+          if (braceArm) braceArm.rotation.x = -0.6
+          ballMesh.position.set(armX, 1.35 + Math.sin(releaseP * Math.PI) * 0.65, sim.bowlerZ - 0.3)
         }
         if (sim.bowlerZ <= HALF_PITCH - 0.3) {
-          if (bRight) bRight.rotation.x = 0
-          if (bLeft) bLeft.rotation.x = 0
+          if (bowlArm) bowlArm.rotation.x = 0
+          if (braceArm) braceArm.rotation.x = 0
           sim.phase = 'flight'
           sim.ballState = computeBallRelease(sim.deliveryType)
           sim.trailPoints = [{ ...sim.ballState.pos }]
@@ -747,6 +771,7 @@ export default function CricketCanvas({
           if (sb.isWicket && !sb.hitVel) {
             // Stumped / Bowled scripted dismissal
             sim.phase = 'idle'
+            sim.batSwingTimer = 0.32
             sim.wicketTimer = 3.5
             sim.wicketType = sb.dismissalText?.toLowerCase().includes('stump') ? 'stumped' : 'bowled'
             sim.catchFielder = null
@@ -760,6 +785,9 @@ export default function CricketCanvas({
             // Wide ball: trigger Umpire WIDE signal & close-up!
             sim.umpireSignal = 'WD'
             sim.umpireSignalTimer = 3.2
+          } else if (!sb.hitVel && !sb.isWicket) {
+            // Dot ball: striker steps forward into a realistic defensive block!
+            sim.defendTimer = 0.45
           } else if (sb.hitVel) {
             sim.batSwingTimer = 0.4
             sim.hitFollowDelay = 0.45 // Hold Batsman Shot Impact Cam for 0.45s before tracking ball!

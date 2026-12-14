@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { BATTING_PAIR, FIELDING_POSITIONS, UMPIRES } from './cricketConstants.js'
+import { getCharacterSheet } from './playerCharacterSheets.js'
 
 const TEAM_COLORS = {
   IND: { jersey: 0x1d4ed8, pants: 0x1e3a8a, helmet: 0x1e40af, code: 'IND', accent: 0xf97316 },
@@ -274,6 +275,22 @@ function buildPlayerMesh({ team, role, number, initial, label }) {
   // Scale slightly larger (1.25x) so faces, jersey codes, and gestures are crisp on camera
   group.scale.setScalar(1.25)
   return group
+}
+
+export function syncPlayerAppearance(mesh, name, team) {
+  if (!mesh || !name) return
+  const sheet = getCharacterSheet(name, team)
+  mesh.scale.setScalar(1.25 * (sheet.heightScale || 1))
+  const torso = mesh.getObjectByName('playerTorso')
+  if (torso && torso.material) {
+    torso.material.map = getJerseyTexture(team, sheet.number, sheet.initial)
+    torso.material.needsUpdate = true
+  }
+  const sprite = mesh.getObjectByName('nameTagSprite')
+  if (sprite) {
+    sprite.material = createNameTagSprite(`${name} (${sheet.code})`, team)
+  }
+  return sheet
 }
 
 export function createPlayersGroup(battingTeam = 'IND', bowlingTeam = 'PAK') {
