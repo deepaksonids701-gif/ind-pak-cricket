@@ -36,6 +36,7 @@ export default function App() {
   const [hudVisible, setHudVisible] = useState(true)
   const [cinemaMode, setCinemaMode] = useState(false)
   const [mysteryMode, setMysteryMode] = useState(false)
+  const [deviceMode, setDeviceMode] = useState('auto')
   const [splitView, setSplitView] = useState(false)
   const [spotlightPlayer, setSpotlightPlayer] = useState(null)
   const [showLineup, setShowLineup] = useState(false)
@@ -140,12 +141,15 @@ export default function App() {
     setSubtitle(null)
     setStoryIndex(0)
     activeRealBallRef.current = null
+    setPartnership({ runs: 0, balls: 0 })
+    setWagonShots([])
+    setMatchPhase(innIdx === 0 ? 'INNINGS_1' : 'INNINGS_2')
     setStoryBalls(inn.balls)
     setActiveInningIdx(innIdx)
     const firstBall = inn.balls[0]
     const inn1Total = innIdx === 1
       ? matchObj.innings[0].balls.reduce((sum, b) => sum + b.runs, 0) + 1
-      : 180
+      : null
     setMoment({
       id: 'imported_match',
       title: matchObj.title,
@@ -155,7 +159,7 @@ export default function App() {
       runs: 0,
       wickets: 0,
       overs: '0.0',
-      target: innIdx === 1 ? inn1Total : 200,
+      target: inn1Total,
       ballsLeft: 120,
       striker: { name: firstBall?.batter || 'Batter 1', runs: 0, balls: 0 },
       nonStriker: { name: firstBall?.nonStriker || 'Batter 2', runs: 0, balls: 0 },
@@ -409,6 +413,7 @@ export default function App() {
       if (ttsEnabledRef.current) {
         speakPostBallSequence(realBall, setSubtitle).then(finishAndAdvance)
       } else {
+        setSubtitle({ role: 'commentator', label: '🎙️ Commentator', text: realBall.commentatorTTS })
         setTimeout(finishAndAdvance, 2500)
       }
       return
@@ -498,7 +503,7 @@ export default function App() {
           strikerName={moment.striker.name}
           nonStrikerName={moment.nonStriker.name}
           bowlerName={moment.bowler.name}
-          autoDirectorLayout={autoPlayStory}
+          autoDirectorLayout={false}
         />
       ) : (
         <Cricket2DSample
@@ -520,7 +525,7 @@ export default function App() {
           strikerName={moment.striker.name}
           nonStrikerName={moment.nonStriker.name}
           bowlerName={moment.bowler.name}
-          autoDirectorLayout={autoPlayStory}
+          autoDirectorLayout={false}
         />
       )}
       <ScoreboardHUD
@@ -557,6 +562,8 @@ export default function App() {
         onToggleCinemaMode={() => setCinemaMode((v) => !v)}
         mysteryMode={mysteryMode}
         onToggleMysteryMode={() => setMysteryMode((v) => !v)}
+        deviceMode={deviceMode}
+        onChangeDeviceMode={() => setDeviceMode((m) => (m === 'auto' ? 'laptop' : m === 'laptop' ? 'mobile' : 'auto'))}
         telemetry={telemetry}
         onUploadMatchJSON={handleUploadMatchJSON}
         inningsList={importedMatch?.innings || null}

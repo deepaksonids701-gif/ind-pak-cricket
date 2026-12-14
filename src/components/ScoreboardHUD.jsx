@@ -92,6 +92,8 @@ export default function ScoreboardHUD({
   onToggleCinemaMode,
   mysteryMode,
   onToggleMysteryMode,
+  deviceMode,
+  onChangeDeviceMode,
   telemetry,
   onUploadMatchJSON,
   inningsList,
@@ -133,7 +135,7 @@ export default function ScoreboardHUD({
 
   const isCompact = viewport.w < 768 || viewport.h < 560
   const isLandscapeMobile = viewport.w >= 560 && viewport.h < 560
-  const isMobile = isCompact
+  const isMobile = deviceMode === 'mobile' ? true : deviceMode === 'laptop' ? false : isCompact
   if (!hudVisible) {
     return (
       <button
@@ -309,6 +311,13 @@ export default function ScoreboardHUD({
                 Cinema Video Mode (V)
               </button>
               <button
+                onClick={onChangeDeviceMode}
+                style={btnStyle(deviceMode !== 'auto', '#0284c7')}
+                title="Switch UI layout between Laptop 16:9, Mobile 9:16, or Auto"
+              >
+                {deviceMode === 'laptop' ? '💻 Laptop 16:9' : deviceMode === 'mobile' ? '📱 Mobile 9:16' : '🖥️ Auto UI'}
+              </button>
+              <button
                 onClick={onToggleMysteryMode}
                 style={btnStyle(mysteryMode, '#7c3aed')}
                 title="Hide match name & year from broadcast display so viewers guess the match!"
@@ -354,7 +363,7 @@ export default function ScoreboardHUD({
               gap: 8,
               width: 310,
               maxWidth: '90vw',
-              maxHeight: 'calc(100vh - 220px)',
+              maxHeight: '54vh',
               overflowY: 'auto',
               pointerEvents: 'auto',
             }}
@@ -970,11 +979,42 @@ export default function ScoreboardHUD({
         </span>
       </div>
 
+      {/* Live Hindi Commentary Subtitle Bar */}
+      {subtitle?.text && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: isMobile ? 164 : 196,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 23,
+            pointerEvents: 'none',
+            background: 'rgba(9, 17, 30, 0.9)',
+            backdropFilter: 'blur(8px)',
+            border: '1px solid rgba(251, 191, 36, 0.45)',
+            borderRadius: 12,
+            padding: isMobile ? '6px 12px' : '8px 18px',
+            color: '#f8fafc',
+            fontSize: isMobile ? 12 : 15,
+            fontWeight: 700,
+            lineHeight: 1.35,
+            textAlign: 'center',
+            maxWidth: isMobile ? '94vw' : '72vw',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.55)',
+          }}
+        >
+          <span style={{ color: '#fbbf24', marginRight: 8, fontSize: isMobile ? 10 : 12, fontWeight: 800 }}>
+            {subtitle.label || '🎙️ LIVE'}:
+          </span>
+          <span>{subtitle.text}</span>
+        </div>
+      )}
+
       {mysteryMode && (
         <div
           style={{
             position: 'fixed',
-            top: isMobile ? 48 : 54,
+            top: 10,
             left: '50%',
             transform: 'translateX(-50%)',
             zIndex: 24,
@@ -982,7 +1022,7 @@ export default function ScoreboardHUD({
             background: 'linear-gradient(90deg, rgba(109,40,217,0.94), rgba(30,41,59,0.94))',
             border: '1px solid rgba(196,181,253,0.45)',
             borderRadius: 999,
-            padding: isMobile ? '5px 12px' : '6px 18px',
+            padding: isMobile ? '4px 12px' : '5px 18px',
             color: '#f8fafc',
             fontSize: isMobile ? 10 : 12,
             fontWeight: 700,
@@ -1078,10 +1118,21 @@ export default function ScoreboardHUD({
         )}
 
         <div style={{ padding: isMobile ? '6px 10px' : '10px 18px', display: 'flex', flexDirection: 'column', justifyContent: 'center', background: 'rgba(251, 191, 36, 0.12)' }}>
-          <div style={{ fontSize: isMobile ? 9 : 11, color: '#fbbf24', fontWeight: 700 }}>TARGET {moment.target}</div>
-          <div style={{ fontSize: isMobile ? 12 : 15, fontWeight: 800, color: '#fff' }}>
-            NEED {runsNeeded} OFF {moment.ballsLeft}
-          </div>
+          {moment.target ? (
+            <>
+              <div style={{ fontSize: isMobile ? 9 : 11, color: '#fbbf24', fontWeight: 700 }}>TARGET {moment.target}</div>
+              <div style={{ fontSize: isMobile ? 12 : 15, fontWeight: 800, color: '#fff' }}>
+                NEED {runsNeeded} OFF {moment.ballsLeft}
+              </div>
+            </>
+          ) : (
+            <>
+              <div style={{ fontSize: isMobile ? 9 : 11, color: '#fbbf24', fontWeight: 700 }}>1ST INNINGS</div>
+              <div style={{ fontSize: isMobile ? 12 : 15, fontWeight: 800, color: '#fff' }}>
+                BALLS LEFT: {moment.ballsLeft}
+              </div>
+            </>
+          )}
           {!isMobile && (
             <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2 }}>
               Enter Bowl • Space/W/A/D Hit • H Hide HUD
