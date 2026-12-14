@@ -788,6 +788,63 @@ export default function ScoreboardHUD({
         </div>
       )}
 
+      {/* Live Broadcast Circle-Ray Shot Radar Graph */}
+      {(wagonShots?.length > 0 || telemetry?.shotZone) && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: isMobile ? 118 : 146,
+            right: isMobile ? 8 : 18,
+            ...panelStyle,
+            padding: isMobile ? 6 : 8,
+            borderRadius: 12,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 3,
+            pointerEvents: 'none',
+            zIndex: 18,
+          }}
+        >
+          <span style={{ fontSize: 9, fontWeight: 800, color: '#38bdf8', letterSpacing: 0.7 }}>
+            SHOT RADAR
+          </span>
+          <svg width={isMobile ? 76 : 96} height={isMobile ? 76 : 96} viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="45" fill="rgba(6, 78, 59, 0.55)" stroke="#f59e0b" strokeWidth="1.6" />
+            <circle cx="50" cy="50" r="24" fill="none" stroke="rgba(226,232,240,0.35)" strokeWidth="0.9" strokeDasharray="3 2" />
+            <rect x="48" y="40" width="4" height="20" rx="1" fill="#d97706" opacity="0.85" />
+            {(wagonShots || []).slice(-10).map((s, idx, arr) => {
+              const isLast = idx === arr.length - 1
+              const ang = ((s.angleDeg ?? (idx * 37)) * Math.PI) / 180
+              const dist = s.runs >= 6 ? 47 : s.runs === 4 ? 44 : Math.max(18, Math.min(36, (s.runs || 1) * 12))
+              const x2 = 50 + Math.sin(ang) * dist
+              const y2 = 50 - Math.cos(ang) * dist
+              const col = s.runs >= 6 ? '#fbbf24' : s.runs === 4 ? '#38bdf8' : '#4ade80'
+              return (
+                <g key={idx}>
+                  <line
+                    x1="50"
+                    y1="50"
+                    x2={x2}
+                    y2={y2}
+                    stroke={col}
+                    strokeWidth={isLast ? 2.6 : 1.1}
+                    strokeOpacity={isLast ? 1 : 0.45}
+                    strokeLinecap="round"
+                  />
+                  {isLast && (
+                    <>
+                      <circle cx={x2} cy={y2} r="4.5" fill={col} opacity="0.9" />
+                      <circle cx={x2} cy={y2} r="8.5" fill="none" stroke={col} strokeWidth="1.4" opacity="0.55" />
+                    </>
+                  )}
+                </g>
+              )
+            })}
+          </svg>
+        </div>
+      )}
+
       {/* Big Broadcast Celebration Flash (SIX / WICKET / WIN) */}
       {celebration && (
         <div

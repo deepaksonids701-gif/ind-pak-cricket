@@ -227,6 +227,25 @@ export default function CricketCanvas({
     groundSpotMesh.visible = false
     scene.add(groundSpotMesh)
 
+    // 3D Light-Wave Beam Rings along Ball Flight (1 draw call via InstancedMesh!)
+    const WAVE_COUNT = 28
+    const trailWaveGeo = new THREE.TorusGeometry(0.26, 0.05, 6, 16)
+    const trailWaveMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.72 })
+    const trailWaveMesh = new THREE.InstancedMesh(trailWaveGeo, trailWaveMat, WAVE_COUNT)
+    trailWaveMesh.frustumCulled = false
+    trailWaveMesh.visible = false
+    scene.add(trailWaveMesh)
+    const waveDummy = new THREE.Object3D()
+
+    // 3D Boundary Crossing Shockwave Ring (expands when ball crosses boundary rope!)
+    const boundaryWaveRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.0, 0.14, 8, 40),
+      new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.9 }),
+    )
+    boundaryWaveRing.rotation.x = -Math.PI / 2
+    boundaryWaveRing.visible = false
+    scene.add(boundaryWaveRing)
+
     // 3D Sound Wave Rings between talking players
     const waveGroup = new THREE.Group()
     waveGroup.visible = false
@@ -279,9 +298,32 @@ export default function CricketCanvas({
     const updateTrail = (points) => {
       if (points.length < 2) {
         trailGeo.setFromPoints([])
+        trailWaveMesh.visible = false
         return
       }
       trailGeo.setFromPoints(points.map((p) => new THREE.Vector3(p.x, p.y, p.z)))
+      trailWaveMesh.visible = true
+      const start = Math.max(0, points.length - WAVE_COUNT)
+      const slice = points.slice(start)
+      const n = slice.length
+      for (let i = 0; i < WAVE_COUNT; i++) {
+        if (i >= n) {
+          waveDummy.scale.set(0.001, 0.001, 0.001)
+          waveDummy.updateMatrix()
+          trailWaveMesh.setMatrixAt(i, waveDummy.matrix)
+          continue
+        }
+        const p = slice[i]
+        const prev = slice[Math.max(0, i - 1)]
+        const frac = (i + 1) / n
+        const sc = 0.25 + frac * 1.15
+        waveDummy.position.set(p.x, p.y, p.z)
+        if (i > 0) waveDummy.lookAt(prev.x, prev.y, prev.z)
+        waveDummy.scale.set(sc, sc, sc)
+        waveDummy.updateMatrix()
+        trailWaveMesh.setMatrixAt(i, waveDummy.matrix)
+      }
+      trailWaveMesh.instanceMatrix.needsUpdate = true
     }
 
     const animate = (now) => {
@@ -780,9 +822,16 @@ export default function CricketCanvas({
         } else if (sim.phase === 'hit') {
           const radial = Math.hypot(b.pos.x, b.pos.z)
           const horizontalSpeed = Math.hypot(b.vel.x, b.vel.z)
+          if (radial >= 64 && !sim.boundaryWaveTriggered) {
+            sim.boundaryWaveTriggered = true
+            sim.boundaryWaveTimer = 1.1
+            sim.boundaryWavePos = { x: b.pos.x, z: b.pos.z }
+            boundaryWaveRing.material.color.setHex(sim.bouncedAfterHit ? 0x38bdf8 : 0xfbbf24)
+          }
           if (radial >= 68 || (sim.bouncedAfterHit && horizontalSpeed < 2.2)) {
             sim.phase = 'idle'
             sim.isCatchPending = false
+            sim.boundaryWaveTriggered = false
             const outcome = classifyOutcome(b.pos, sim.hitInfo, sim.bouncedAfterHit)
             if (outcome.isWicket) {
               sim.wicketTimer = 3.5
@@ -805,6 +854,18 @@ export default function CricketCanvas({
       } else if (sim.phase === 'idle') {
         ballGlowMesh.visible = false
         groundSpotMesh.visible = false
+      }
+
+      if (sim.boundaryWaveTimer > 0 && sim.boundaryWavePos) {
+        sim.boundaryWaveTimer = Math.max(0, sim.boundaryWaveTimer - rawDt)
+        const pWave = 1 - sim.boundaryWaveTimer / 1.1
+        boundaryWaveRing.visible = true
+        boundaryWaveRing.position.set(sim.boundaryWavePos.x, 0.25, sim.boundaryWavePos.z)
+        const scWave = 1 + pWave * 12
+        boundaryWaveRing.scale.set(scWave, scWave, scWave)
+        boundaryWaveRing.material.opacity = (1 - pWave) * 0.92
+      } else {
+        boundaryWaveRing.visible = false
       }
 
       if (sim.phase === 'replay' && ballMesh) {
