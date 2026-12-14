@@ -770,6 +770,11 @@ export default function ScoreboardHUD({
             zIndex: 18,
           }}
         >
+          {moment?.striker && (
+            <div style={{ ...panelStyle, padding: '6px 12px', fontSize: 11, fontWeight: 800, color: '#fde047' }}>
+              🏏 {moment.striker.name}: {moment.striker.runs}({moment.striker.balls}) • ⚾ {moment.bowler?.name}: {moment.bowler?.overs}
+            </div>
+          )}
           {partnership && (
             <div style={{ ...panelStyle, padding: '6px 12px', fontSize: 12, fontWeight: 800, color: '#4ade80' }}>
               🤝 PARTNERSHIP: {partnership.runs} ({partnership.balls})

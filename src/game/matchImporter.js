@@ -51,22 +51,22 @@ function shortCode(name) {
   return TEAM_SHORT[name] || String(name || 'T1').slice(0, 3).toUpperCase()
 }
 
-function buildHindiCommentary(overBall, ballOrdinal, overNum, bowler, batter, runs, isWicket, extraTag, shotInfo, overSummary) {
+function buildHindiCommentary(overBall, ballOrdinal, overNum, bowler, batter, runs, isWicket, extraTag, shotInfo, overSummary, batterScore, bowlerWkts) {
   let line = ''
   if (isWicket) {
-    line = `यह ${ballOrdinal} गेंद और विकेट! ${bowler} ने ${batter} को पवेलियन भेजा! स्टेडियम में सन्नाटा और जश्न!`
+    line = `यह ${ballOrdinal} गेंद और विकेट! ${bowler} (विकेट #${bowlerWkts}) ने ${batter} (${batterScore}) को पवेलियन भेजा! स्टेडियम में सन्नाटा और जश्न!`
   } else if (extraTag === 'WD') {
-    line = `यह ${ballOrdinal} गेंद बाहर की ओर — वाइड का इशारा अंपायर का, अतिरिक्त रन।`
+    line = `यह ${ballOrdinal} गेंद बाहर की ओर — ${bowler} की वाइड, अतिरिक्त रन।`
   } else if (extraTag === 'NB') {
-    line = `ओह! ${ballOrdinal} गेंद नो-बॉल! ${batter} को फ्री-हिट का सुनहरा मौका!`
+    line = `ओह! ${bowler} की ${ballOrdinal} गेंद नो-बॉल! ${batter} (${batterScore}) को फ्री-हिट का सुनहरा मौका!`
   } else if (runs === 6) {
-    line = `यह ${ballOrdinal} गेंद पर गगनचुंबी छक्का! ${batter} ने ${shotInfo.zone} के ऊपर से गेंद को सीधे दर्शकों में भेजा!`
+    line = `यह ${ballOrdinal} गेंद पर गगनचुंबी छक्का! ${batter} (${batterScore}) ने ${shotInfo.zone} के ऊपर से गेंद को सीधे दर्शकों में भेजा!`
   } else if (runs === 4) {
-    line = `यह ${ballOrdinal} गेंद पर लगा करारा चौका! ${batter} का ${shotInfo.zone} में शानदार शॉट, गेंद गोली की तरह बाउंड्री के पार!`
+    line = `यह ${ballOrdinal} गेंद पर लगा करारा चौका! ${batter} (${batterScore}) का ${shotInfo.zone} में शानदार शॉट, गेंद गोली की तरह बाउंड्री के पार!`
   } else if (runs === 0) {
     line = `यह ${ballOrdinal} गेंद गई खाली — डॉट बॉल! ${bowler} की सटीक लाइन और लेंथ!`
   } else {
-    line = `यह ${ballOrdinal} गेंद पर ${batter} ने ${shotInfo.zone} में खेलकर ${runs} तेज़ रन दौड़कर पूरे किए।`
+    line = `यह ${ballOrdinal} गेंद पर ${batter} (${batterScore}) ने ${shotInfo.zone} में खेलकर ${runs} तेज़ रन दौड़कर पूरे किए।`
   }
   if (overSummary) {
     line += ` ${overSummary}`
@@ -93,6 +93,8 @@ export function parseMatchJSON(raw) {
       const bowlingTeam = shortCode(bowlingName)
       const balls = []
       let legalCount = 0
+      const batterStats = {}
+      const bowlerWicketCount = {}
 
       ;(inn.overs || []).forEach((ov) => {
         const overNum = ov.over ?? 0
@@ -133,9 +135,19 @@ export function parseMatchJSON(raw) {
           const oversAfter = ballInOver >= 6 && isValidBall ? `${overNum + 1}.0` : `${overNum}.${ballInOver}`
           const shotInfo = pickShotFromPack(runsTotal, isWicket, legalCount + overNum)
           const ballOrdinal = BALL_ORDINALS[Math.max(0, Math.min(5, (ballInOver || 1) - 1))]
-          const bowlerHi = toHindiName(del.bowler || 'Bowler')
-          const batterHi = toHindiName(del.batter || 'Batter')
-          const runupTTS = `${overNum + 1}वें ओवर की ${ballOrdinal} गेंद${extraTag ? ` (${extraTag})` : ''}: ${bowlerHi} गेंद डालने आ रहे हैं, सामने ${batterHi} तैयार हैं।`
+          const bowlerNameRaw = del.bowler || 'Bowler'
+          const batterNameRaw = del.batter || 'Batter'
+          const bowlerHi = toHindiName(bowlerNameRaw)
+          const batterHi = toHindiName(batterNameRaw)
+          const bs = (batterStats[batterNameRaw] ||= { runs: 0, balls: 0 })
+          const batRunsNow = bs.runs
+          const batBallsNow = bs.balls
+          if (!isWide) bs.balls += 1
+          bs.runs += del.runs?.batter ?? (isWide ? 0 : runsTotal)
+          if (isWicket) bowlerWicketCount[bowlerNameRaw] = (bowlerWicketCount[bowlerNameRaw] || 0) + 1
+          const batterScoreAfter = `${bs.runs} रन, ${bs.balls} गेंद`
+          const bowlerWkts = bowlerWicketCount[bowlerNameRaw] || 0
+          const runupTTS = `${bowlerHi} आ रहे हैं बॉल डालने — ${overNum + 1}वें ओवर की यह ${ballOrdinal} गेंद${extraTag ? ` (${extraTag})` : ''}! सामने ${batterHi} (${batRunsNow} रन, ${batBallsNow} गेंद) तैयार हैं।`
 
           balls.push({
             overBall,
@@ -155,7 +167,7 @@ export function parseMatchJSON(raw) {
             distanceM: runsTotal >= 6 ? 78 + ((legalCount * 5) % 16) : null,
             hitVel: shotInfo.hitVel,
             runupTTS,
-            commentatorTTS: buildHindiCommentary(overBall, ballOrdinal, overNum, bowlerHi, batterHi, runsTotal, isWicket, extraTag, shotInfo, overSummary),
+            commentatorTTS: buildHindiCommentary(overBall, ballOrdinal, overNum, bowlerHi, batterHi, runsTotal, isWicket, extraTag, shotInfo, overSummary, batterScoreAfter, bowlerWkts),
             playerTTS: isWicket
               ? `${bowlerHi}: बड़ा विकेट मिल गया! कमाल कर दिया!`
               : runsTotal >= 4
