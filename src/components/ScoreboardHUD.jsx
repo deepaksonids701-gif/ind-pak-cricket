@@ -744,29 +744,30 @@ export default function ScoreboardHUD({
         </div>
       )}
 
-      {/* TV Broadcast Speed Gun & Six Distance Telemetry + Partnership (Side-docked on Landscape Mobile) */}
+      {/* TV Broadcast Corner-Docked Telemetry Stack (Top-Left in Cinema Mode, Top-Right in Studio Mode) */}
       {(telemetry || partnership) && (
         <div
-          style={isLandscapeMobile ? {
+          style={(cinemaMode || isLandscapeMobile) ? {
             position: 'fixed',
-            top: 52,
-            left: 10,
+            top: 14,
+            left: 14,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'flex-start',
             gap: 5,
             pointerEvents: 'none',
+            zIndex: 18,
           } : {
             position: 'fixed',
-            bottom: isMobile ? 122 : 152,
-            left: '50%',
-            transform: 'translateX(-50%)',
+            top: isMobile ? 102 : 106,
+            right: isMobile ? 8 : 14,
             display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'center',
-            gap: 6,
-            maxWidth: '94vw',
+            flexDirection: 'column',
+            alignItems: 'flex-end',
+            gap: 5,
+            maxWidth: '46vw',
             pointerEvents: 'none',
+            zIndex: 18,
           }}
         >
           {partnership && (
@@ -797,13 +798,13 @@ export default function ScoreboardHUD({
         </div>
       )}
 
-      {/* Live Broadcast Circle-Ray Shot Radar Graph */}
+      {/* Live Broadcast Circle-Ray Shot Radar Graph (Bottom-Right Corner) */}
       {(wagonShots?.length > 0 || telemetry?.shotZone) && (
         <div
           style={{
             position: 'fixed',
-            bottom: isMobile ? 118 : 146,
-            right: isMobile ? 8 : 18,
+            bottom: isMobile ? 124 : 18,
+            right: isMobile ? 8 : 16,
             ...panelStyle,
             padding: isMobile ? 6 : 8,
             borderRadius: 12,
@@ -979,27 +980,27 @@ export default function ScoreboardHUD({
         </span>
       </div>
 
-      {/* Live Hindi Commentary Subtitle Bar */}
+      {/* Live Hindi Commentary Lower-Third Ticker (Bottom-Left on Desktop, Bottom-Center on Mobile) */}
       {subtitle?.text && (
         <div
           style={{
             position: 'fixed',
-            bottom: isMobile ? 164 : 196,
-            left: '50%',
-            transform: 'translateX(-50%)',
+            bottom: isMobile ? 124 : 122,
+            left: isMobile ? '50%' : 16,
+            transform: isMobile ? 'translateX(-50%)' : 'none',
             zIndex: 23,
             pointerEvents: 'none',
             background: 'rgba(9, 17, 30, 0.9)',
             backdropFilter: 'blur(8px)',
             border: '1px solid rgba(251, 191, 36, 0.45)',
-            borderRadius: 12,
-            padding: isMobile ? '6px 12px' : '8px 18px',
+            borderRadius: 10,
+            padding: isMobile ? '5px 12px' : '7px 14px',
             color: '#f8fafc',
-            fontSize: isMobile ? 12 : 15,
+            fontSize: isMobile ? 12 : 14,
             fontWeight: 700,
             lineHeight: 1.35,
-            textAlign: 'center',
-            maxWidth: isMobile ? '94vw' : '72vw',
+            textAlign: isMobile ? 'center' : 'left',
+            maxWidth: isMobile ? '94vw' : '560px',
             boxShadow: '0 8px 24px rgba(0,0,0,0.55)',
           }}
         >
