@@ -14,6 +14,7 @@ import {
   RUN_OUT_DRAMA_SCENE,
 } from './game/authenticMatchData.js'
 import { parseMatchJSON } from './game/matchImporter.js'
+import { diagnoseBroadcastHealth } from './game/broadcastDirector.js'
 import { speakBallSequence, speakPostBallSequence, speakSingleEvent, stopTTS } from './game/ttsEngine.js'
 
 function clonePreset(id) {
@@ -37,6 +38,9 @@ export default function App() {
   const [cinemaMode, setCinemaMode] = useState(false)
   const [mysteryMode, setMysteryMode] = useState(false)
   const [deviceMode, setDeviceMode] = useState('auto')
+  const [autoProducer, setAutoProducer] = useState(true)
+  const [producerShot, setProducerShot] = useState('CAM 1 • TV BROADCAST')
+  const [showProducerDiag, setShowProducerDiag] = useState(false)
   const [splitView, setSplitView] = useState(false)
   const [spotlightPlayer, setSpotlightPlayer] = useState(null)
   const [showLineup, setShowLineup] = useState(false)
@@ -79,6 +83,10 @@ export default function App() {
     const ball = storyBalls[storyIndex]
     activeRealBallRef.current = ball
     setStoryIndex((i) => i + 1)
+    if (autoProducer && storyIndex === 0 && autoPlayStory) {
+      setShowLineup(true)
+      setTimeout(() => setShowLineup(false), 3000)
+    }
     setMoment((prev) => ({
       ...prev,
       striker: prev.striker.name === ball.batter ? prev.striker : (prev.nonStriker.name === ball.batter ? prev.nonStriker : { name: ball.batter, runs: 0, balls: 0 }),
@@ -377,6 +385,20 @@ export default function App() {
       if (realBall.hitVel && realBall.runs > 0) {
         setWagonShots((ws) => [...ws, { vx: realBall.hitVel.x, vz: realBall.hitVel.z, runs: realBall.runs }])
       }
+      if (autoProducer) {
+        if (realBall.isWicket) {
+          setTimeout(() => {
+            setShowDRS(true)
+            setTimeout(() => setShowDRS(false), 2600)
+          }, 1800)
+        } else if (realBall.oversAfter?.endsWith('.0')) {
+          const ovNum = parseInt(realBall.oversAfter, 10) || 0
+          if (ovNum > 0 && ovNum % 2 === 0) {
+            setShowWagon(true)
+            setTimeout(() => setShowWagon(false), 2800)
+          }
+        }
+      }
       setPartnership((p) => realBall.isWicket ? { runs: 0, balls: 0 } : { runs: p.runs + realBall.runs, balls: p.balls + (realBall.isValidBall ? 1 : 0) })
       setMoment((prev) => {
         let nextStriker = prev.striker
@@ -524,6 +546,9 @@ export default function App() {
           nonStrikerName={moment.nonStriker.name}
           bowlerName={moment.bowler.name}
           autoDirectorLayout={false}
+          autoProducer={autoProducer}
+          ballIndex={storyIndex}
+          onProducerShotChange={setProducerShot}
         />
       ) : (
         <Cricket2DSample
@@ -546,6 +571,9 @@ export default function App() {
           nonStrikerName={moment.nonStriker.name}
           bowlerName={moment.bowler.name}
           autoDirectorLayout={false}
+          autoProducer={autoProducer}
+          ballIndex={storyIndex}
+          onProducerShotChange={setProducerShot}
         />
       )}
       <ScoreboardHUD
@@ -609,6 +637,18 @@ export default function App() {
         storyBalls={storyBalls}
         isPlayingMatch={autoPlayStory}
         onTogglePlayPause={handleTogglePlayPause}
+        autoProducer={autoProducer}
+        onToggleAutoProducer={() => setAutoProducer((v) => !v)}
+        producerShot={producerShot}
+        producerAlerts={diagnoseBroadcastHealth({
+          storyBalls,
+          ttsEnabled,
+          isPlaying: autoPlayStory,
+          cinemaMode,
+          speed: playbackSpeed,
+        })}
+        showProducerDiag={showProducerDiag}
+        onToggleProducerDiag={() => setShowProducerDiag((v) => !v)}
       />
     </div>
   )

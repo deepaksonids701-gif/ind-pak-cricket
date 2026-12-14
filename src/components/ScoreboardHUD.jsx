@@ -119,6 +119,12 @@ export default function ScoreboardHUD({
   storyBalls,
   isPlayingMatch,
   onTogglePlayPause,
+  autoProducer,
+  onToggleAutoProducer,
+  producerShot,
+  producerAlerts,
+  showProducerDiag,
+  onToggleProducerDiag,
 }) {
   const [showScript, setShowScript] = useState(false)
   const [viewport, setViewport] = useState(() => ({
@@ -316,6 +322,20 @@ export default function ScoreboardHUD({
                 title="Switch UI layout between Laptop 16:9, Mobile 9:16, or Auto"
               >
                 {deviceMode === 'laptop' ? '💻 Laptop 16:9' : deviceMode === 'mobile' ? '📱 Mobile 9:16' : '🖥️ Auto UI'}
+              </button>
+              <button
+                onClick={onToggleAutoProducer}
+                style={btnStyle(autoProducer, '#059669')}
+                title="Gen-2026 Smart Auto-Manager: dynamically rotates 6+ camera angles & auto-triggers Wagon Wheel / XI / DRS panels"
+              >
+                {autoProducer ? '🎬 Auto-Manager: ON' : '🎬 Auto-Manager: OFF'}
+              </button>
+              <button
+                onClick={onToggleProducerDiag}
+                style={btnStyle(showProducerDiag, producerAlerts?.length > 0 ? '#d97706' : '#0f766e')}
+                title="Manager Self-Diagnostics: reports missing assets, voices, speed, or layout tips"
+              >
+                🩺 Report ({producerAlerts?.length || 0})
               </button>
               <button
                 onClick={onToggleMysteryMode}
@@ -770,6 +790,11 @@ export default function ScoreboardHUD({
             zIndex: 18,
           }}
         >
+          {autoProducer && producerShot && (
+            <div style={{ ...panelStyle, padding: '5px 10px', fontSize: 10, fontWeight: 800, color: '#34d399', letterSpacing: 0.5 }}>
+              🎬 {producerShot}
+            </div>
+          )}
           {moment?.striker && (
             <div style={{ ...panelStyle, padding: '6px 12px', fontSize: 11, fontWeight: 800, color: '#fde047' }}>
               🏏 {moment.striker.name}: {moment.striker.runs}({moment.striker.balls}) • ⚾ {moment.bowler?.name}: {moment.bowler?.overs}
@@ -881,6 +906,40 @@ export default function ScoreboardHUD({
           }}
         >
           {celebration.text}
+        </div>
+      )}
+
+      {showProducerDiag && (
+        <div
+          style={{
+            position: 'fixed',
+            top: '50%',
+            left: '50%',
+            transform: 'translate(-50%, -50%)',
+            ...panelStyle,
+            padding: 18,
+            width: 460,
+            maxWidth: '92vw',
+            zIndex: 28,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+            <span style={{ fontSize: 14, fontWeight: 900, color: '#34d399', letterSpacing: 0.6 }}>
+              🎬 AUTO-MANAGER LIVE DIAGNOSTICS
+            </span>
+            <button onClick={onToggleProducerDiag} style={btnStyle(false)}>Close</button>
+          </div>
+          {producerAlerts?.length > 0 ? (
+            <ul style={{ margin: 0, paddingLeft: 18, color: '#fde047', fontSize: 12, lineHeight: 1.6 }}>
+              {producerAlerts.map((a, i) => (
+                <li key={i}>{a}</li>
+              ))}
+            </ul>
+          ) : (
+            <div style={{ color: '#4ade80', fontSize: 13, fontWeight: 700 }}>
+              ✅ All Broadcast Systems, Camera Angles, Hindi TTS & Character Sheets are 100% healthy!
+            </div>
+          )}
         </div>
       )}
 

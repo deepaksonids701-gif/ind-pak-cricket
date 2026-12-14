@@ -30,6 +30,9 @@ export default function CricketCanvas({
   nonStrikerName,
   bowlerName,
   autoDirectorLayout,
+  autoProducer = true,
+  ballIndex = 0,
+  onProducerShotChange,
 }) {
   const containerRef = useRef(null)
   const cameraRef = useRef(null)
@@ -71,8 +74,8 @@ export default function CricketCanvas({
     autoDirectorLayout: false,
     shotDirX: 0,
   })
-  const callbacksRef = useRef({ onBallComplete, onStatusChange, onShotHit })
-  callbacksRef.current = { onBallComplete, onStatusChange, onShotHit }
+  const callbacksRef = useRef({ onBallComplete, onStatusChange, onShotHit, onProducerShotChange })
+  callbacksRef.current = { onBallComplete, onStatusChange, onShotHit, onProducerShotChange }
 
   useEffect(() => {
     simRef.current.speed = playbackSpeed
@@ -85,6 +88,11 @@ export default function CricketCanvas({
   useEffect(() => {
     simRef.current.autoDirectorLayout = Boolean(autoDirectorLayout)
   }, [autoDirectorLayout])
+
+  useEffect(() => {
+    simRef.current.autoProducer = Boolean(autoProducer)
+    simRef.current.ballIndex = ballIndex || 0
+  }, [autoProducer, ballIndex])
 
   useEffect(() => {
     const pg = playersGroupRef.current
@@ -1000,10 +1008,13 @@ export default function CricketCanvas({
           victoryMode: sim.victoryMode,
           spotlight: sim.spotlight,
           cameraPreset: sim.cameraPreset,
+          ballIndex: sim.ballIndex || 0,
+          autoProducer: sim.autoProducer !== false,
         })
         if (shot) {
           if (shot.shotName !== sim.lastShotName) {
             sim.lastShotName = shot.shotName
+            callbacksRef.current.onProducerShotChange?.(shot.shotName)
             camera.position.set(...shot.pos)
             controls.target.set(...shot.target)
           } else {

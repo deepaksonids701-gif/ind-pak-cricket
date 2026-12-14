@@ -18,6 +18,8 @@ export function getDirectorShot({
   victoryMode,
   spotlight,
   cameraPreset,
+  ballIndex = 0,
+  autoProducer = true,
 }) {
   if (victoryMode) {
     return {
@@ -102,6 +104,18 @@ export function getDirectorShot({
   }
 
   if (phase === 'runup' || phase === 'flight') {
+    if (autoProducer) {
+      const slot = ballIndex % 6
+      const runupAngles = [
+        { shotName: 'CAM 1 • TV BROADCAST', pos: [0.8, 14, 34], target: [0, 1.2, -2], speed: 4.5 },
+        { shotName: 'CAM 2 • SQUARE LEG BOUNCE', pos: [-44, 5.5, -5], target: [0, 1.2, -4], speed: 4.8 },
+        { shotName: 'CAM 3 • SPIDERCAM SWOOP', pos: [-6, 19, 14], target: [0, 1.2, -4], speed: 4.5 },
+        { shotName: 'CAM 4 • BOWLER OVER-SHOULDER', pos: [1.8, 2.6, 15.5], target: [0, 1.1, -9.5], speed: 5.2 },
+        { shotName: 'CAM 5 • DEEP COVER ACTION', pos: [28, 7.5, 28], target: [0, 1.2, -4], speed: 4.8 },
+        { shotName: 'CAM 6 • AERIAL DRONE OVER-END', pos: [0, 38, 30], target: [0, 0.5, 0], speed: 4.0 },
+      ]
+      return runupAngles[slot]
+    }
     return {
       shotName: 'BOWLER RUN-UP & DELIVERY',
       pos: [0.8, 14, 34],
@@ -167,4 +181,26 @@ export function getDirectorShot({
   }
 
   return null
+}
+
+// Self-Diagnostic Health Monitor: Auto-Producer reports missing assets, TTS voices, or sync gaps!
+export function diagnoseBroadcastHealth({ storyBalls = [], ttsEnabled = true, isPlaying = false, cinemaMode = false, speed = 1 }) {
+  const alerts = []
+  if (typeof window !== 'undefined' && ttsEnabled && 'speechSynthesis' in window) {
+    const hiVoices = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('hi') || v.lang.toLowerCase().includes('en-in'))
+    if (hiVoices.length === 0) {
+      alerts.push('Browser Hindi voice not loaded yet — click anywhere or use Edge/Chrome hi-IN pack.')
+    }
+  }
+  const missingComms = storyBalls.filter((b) => !b.commentatorTTS).length
+  if (missingComms > 0) {
+    alerts.push(`${missingComms} deliveries missing Hindi commentary line.`)
+  }
+  if (isPlaying && !cinemaMode) {
+    alerts.push('Tip: Cinema Mode (V) recommended for clean YouTube/OBS capture.')
+  }
+  if (storyBalls.length > 200 && speed < 1.5) {
+    alerts.push(`40-over match @ ${speed}x takes ~95 min; switch Speed to 1.5x–2x for a ~40-min cut.`)
+  }
+  return alerts
 }
