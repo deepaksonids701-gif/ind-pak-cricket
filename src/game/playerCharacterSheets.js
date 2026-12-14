@@ -106,6 +106,16 @@ export const PLAYER_CHARACTER_SHEETS = {
     hand: 'right', bowling: 'fast', style: 'express_pace', heightScale: 1.02,
     celebration: 'aggressive_roar', stanceTilt: 0.06,
   },
+  'Haider Ali': {
+    code: 'H-46', initial: 'H', number: 46, team: 'PAK', role: 'BATTER',
+    hand: 'right', style: 'aggressive_drive', heightScale: 0.99,
+    celebration: 'fist_pump', stanceTilt: 0.06,
+  },
+  'Asif Ali': {
+    code: 'A-45', initial: 'A', number: 45, team: 'PAK', role: 'FINISHER',
+    hand: 'right', style: 'power_hit', heightScale: 1.0,
+    celebration: 'arms_wide', stanceTilt: 0.07,
+  },
   'Naseem Shah': {
     code: 'N-71', initial: 'N', number: 71, team: 'PAK', role: 'FAST_BOWLER',
     hand: 'right', bowling: 'fast', style: 'swing_pace', heightScale: 1.01,
